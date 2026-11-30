@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -19,10 +19,24 @@ const ConnectionItem = ({
   onProfileView,
   currentUserName,
   startChat,
+  isOwnerList,
 }: any) => {
   const isDark = true;
   const navigation = useNavigation<any>();
   const isSelf = item.user_name === currentUserName;
+  const [isFollowing, setIsFollowing] = useState(!!item.followedByYou);
+
+  useEffect(() => {
+    setIsFollowing(!!item.followedByYou);
+  }, [item.followedByYou]);
+
+  const handleRelation = async (nextFollowing: boolean) => {
+    const succeeded = await updateRelation(
+      item.id,
+      nextFollowing ? 'follow' : 'unfollow',
+    );
+    if (succeeded) setIsFollowing(nextFollowing);
+  };
 
   return (
     <View
@@ -68,17 +82,19 @@ const ConnectionItem = ({
           <>
             {/* FOLLOWERS */}
             {type === 'followers' &&
-              (item.followedByYou ? (
+              (isFollowing ? (
                 <TouchableOpacity
                   style={styles.outlineBtn}
-                  onPress={() => updateRelation(item.id, 'unfollow')}
+                  onPress={() => handleRelation(false)}
                 >
-                  <Text style={styles.outlineText}>Following</Text>
+                  <Text style={styles.outlineText}>
+                    {isOwnerList ? 'Unfollow' : 'Following'}
+                  </Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   style={styles.primaryBtn}
-                  onPress={() => updateRelation(item.id, 'follow')}
+                  onPress={() => handleRelation(true)}
                 >
                   <Text style={styles.primaryText}>Follow</Text>
                 </TouchableOpacity>
@@ -86,17 +102,17 @@ const ConnectionItem = ({
 
             {/* FOLLOWING */}
             {type === 'following' &&
-              (item.followedByYou ? (
+              (isFollowing ? (
                 <TouchableOpacity
                   style={styles.outlineBtn}
-                  onPress={() => updateRelation(item.id, 'unfollow')}
+                  onPress={() => handleRelation(false)}
                 >
-                  <Text style={styles.outlineText}>Unfollow</Text>
+                  <Text style={styles.outlineText}>Following</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   style={styles.primaryBtn}
-                  onPress={() => updateRelation(item.id, 'follow')}
+                  onPress={() => handleRelation(true)}
                 >
                   <Text style={styles.primaryText}>Follow</Text>
                 </TouchableOpacity>

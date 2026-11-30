@@ -9,6 +9,8 @@ const FollowingList = ({
   onProfileView,
   onEndReached,
   loadingMore,
+  currentUserName,
+  isOwnerList,
 }: any) => {
   return (
     <FlatList
@@ -21,6 +23,8 @@ const FollowingList = ({
           type="following"
           updateRelation={updateRelation}
           onProfileView={() => onProfileView(item)}
+          currentUserName={currentUserName}
+          isOwnerList={isOwnerList}
         />
       )}
       onEndReached={onEndReached}

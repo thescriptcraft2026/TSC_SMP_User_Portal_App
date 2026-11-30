@@ -111,23 +111,49 @@ const MyConnections = () => {
     is_online: item.is_online,
   }));
 
-  const formattedFollowers = (followers || []).map((item: any) => ({
+  const formattedFollowers = (followers || [])
+    .filter((item: any) => {
+      const itemId = item?.id ?? item?.user_id ?? item?.userId;
+      const currentId = authUser?.id ?? authUser?.user_id ?? authUser?.userId;
+      const sameId = itemId && currentId && String(itemId) === String(currentId);
+      const sameUsername =
+        item?.user_name &&
+        authUser?.user_name &&
+        String(item.user_name).toLowerCase() === String(authUser.user_name).toLowerCase();
+      return !sameId && !sameUsername;
+    })
+    .map((item: any) => ({
     id: item?.id?.toString(),
     name: item?.name,
     avatar: item?.profile_photo_path,
     user_name: item?.user_name,
     roles: item?.roles || [],
     followedByYou: Number(item?.isFollowing) === 1,
-  }));
+    }));
 
-  const formattedFollowings = (followings || []).map((item: any) => ({
+  const formattedFollowings = (followings || [])
+    .filter((item: any) => {
+      const itemId = item?.id ?? item?.user_id ?? item?.userId;
+      const currentId = authUser?.id ?? authUser?.user_id ?? authUser?.userId;
+      const sameId = itemId && currentId && String(itemId) === String(currentId);
+      const sameUsername =
+        item?.user_name &&
+        authUser?.user_name &&
+        String(item.user_name).toLowerCase() === String(authUser.user_name).toLowerCase();
+      return !sameId && !sameUsername;
+    })
+    .map((item: any) => ({
     id: item?.id?.toString(),
     name: item?.name,
     avatar: item?.profile_photo_path,
     user_name: item?.user_name,
     roles: item?.roles || [],
-    followedByYou: true, // ✅ already following
-  }));
+    // The API relationship is for the logged-in viewer. If the viewer is
+    // looking at their own Following list, every returned item is followed.
+    followedByYou: isOwnProfile
+      ? true
+      : item?.isFollowing === 1 || item?.isFollowing === true || item?.isFollowing === '1',
+    }));
 
   const handleProfileView = (item: any) => {
     navigation.push('Profile', {
@@ -137,20 +163,26 @@ const MyConnections = () => {
 
   const updateRelation = async (id: number, type: 'follow' | 'unfollow') => {
     try {
-      if (type === 'follow') {
-        await dispatch(follow(id)).unwrap();
-      } else {
-        await dispatch(unFollow(id)).unwrap();
+      const userId = Number(id);
+      if (!Number.isInteger(userId) || userId <= 0) {
+        show({ type: 'error', title: 'Unable to identify this user.' });
+        return;
       }
 
-      if (activeIndex === 0) {
+      if (type === 'follow') {
+        await dispatch(follow(userId)).unwrap();
+      } else {
+        await dispatch(unFollow(userId)).unwrap();
+      }
+
+      if (activeIndex === 1) {
         dispatch(
           getFollowersThunk({
             user_name: userName,
             page: 1,
           }),
         );
-      } else if (activeIndex === 1) {
+      } else if (activeIndex === 2) {
         dispatch(
           getFollowingsThunk({
             user_name: userName,
@@ -158,8 +190,13 @@ const MyConnections = () => {
           }),
         );
       }
+      return true;
     } catch (err) {
-      console.log(err);
+      show({
+        type: 'error',
+        title: err instanceof Error ? err.message : 'Unable to update follow status.',
+      });
+      return false;
     }
   };
 
@@ -173,7 +210,7 @@ const MyConnections = () => {
     switch (activeIndex) {
       case 0:
         dispatch(
-          getFollowersThunk({
+          getConnectionsThunk({
             user_name: userName,
             page: nextPage,
           }),
@@ -182,7 +219,7 @@ const MyConnections = () => {
 
       case 1:
         dispatch(
-          getFollowingsThunk({
+          getFollowersThunk({
             user_name: userName,
             page: nextPage,
           }),
@@ -191,7 +228,7 @@ const MyConnections = () => {
 
       case 2:
         dispatch(
-          getConnectionsThunk({
+          getFollowingsThunk({
             user_name: userName,
             page: nextPage,
           }),
@@ -205,11 +242,11 @@ const MyConnections = () => {
     let subtitle = '';
     let Icon = NoFollowers;
 
-    if (activeIndex === 0) {
+    if (activeIndex === 1) {
       title = 'No Followers Yet';
       subtitle = 'People who follow you will appear here.';
       Icon = NoFollowers;
-    } else if (activeIndex === 1) {
+    } else if (activeIndex === 2) {
       title = 'Not Following Anyone';
       subtitle = 'Start following people to see them here.';
       Icon = NoFollowers; // change if you have another icon
@@ -298,9 +335,8 @@ const MyConnections = () => {
             users={formattedFollowings}
             updateRelation={updateRelation}
             onProfileView={handleProfileView}
-            currentUserName={
-              profileUser?.user_name || profileUser?.id || profileUser?.user_id
-            }
+            currentUserName={authUser?.user_name}
+            isOwnerList={isOwnProfile}
             onEndReached={loadMore}
             loadingMore={loadingMore}
           />
