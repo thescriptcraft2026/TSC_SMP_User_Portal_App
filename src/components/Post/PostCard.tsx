@@ -30,6 +30,7 @@ import { isHtmlContent } from '../../utils/html';
 import HtmlRenderer from '../HtmlRenderer/HtmlRenderer';
 import EmbeddedMedia from '../Media/EmbeddedMedia';
 import ArrowUpRight from '../../assets/SVG/ArrowUpRight';
+import CreatorInlineActions from '../CreatorInlineActions';
 
 type MediaType = {
   type: 'image' | 'video';
@@ -39,6 +40,7 @@ export type Props = {
   id: string;
   userName: string;
   user_name?: string;
+  creator?: any;
   userAvatar: string;
   time: string;
   caption: string;
@@ -90,6 +92,7 @@ const PostCard = React.memo(
     id,
     userName,
     user_name,
+    creator,
     userAvatar,
     caption,
     tags = [],
@@ -534,6 +537,7 @@ const PostCard = React.memo(
                   </TouchableOpacity>
                   <View style={styles.userRow}>
                     <TouchableOpacity
+                      style={styles.userInfo}
                       onPress={onProfilepPress}
                       activeOpacity={0.6}
                     >
@@ -546,6 +550,14 @@ const PostCard = React.memo(
                         <Text style={styles.time}>{getDisplayTime(time)}</Text>
                       </View>
                     </TouchableOpacity>
+                    <CreatorInlineActions
+                      creator={creator || {
+                        id,
+                        user_name,
+                        name: userName,
+                        profile_photo_path: userAvatar,
+                      }}
+                    />
                   </View>
 
                   {!isReported && (
@@ -1402,6 +1414,12 @@ const styles = StyleSheet.create({
   userRow: {
     flex: 1,
     marginLeft: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  userInfo: {
+    flex: 1,
   },
 
   nameRow: {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,13 @@ import {
   Dimensions,
   ImageBackground,
   Platform,
-  Animated,
-  Easing,
+  ScrollView,
+  TouchableOpacity,
+  Linking,
 } from 'react-native';
 
 import { Fonts } from '../../../constants/Fonts';
+import { handleDeepLink } from '../../../utils/handleDeepLink';
 
 const { width } = Dimensions.get('window');
 
@@ -19,9 +21,10 @@ const CARD_WIDTH = Platform.OS === 'ios' ? width * 0.4 : width * 0.35;
 const CARD_HEIGHT = 80;
 const GAP = 6;
 
-type PartnerItem = {
+export type PartnerItem = {
   id?: string | number;
   image: string;
+  link?: string | null;
 };
 
 type Props = {
@@ -32,6 +35,7 @@ type Props = {
   cardHeight?: number;
   gap?: number;
   cardBackground?: any;
+  onPartnerPress?: (item: PartnerItem) => void;
 };
 
 const OurPartners = ({
@@ -42,35 +46,62 @@ const OurPartners = ({
   cardHeight = CARD_HEIGHT,
   gap = GAP,
   cardBackground = require('../../../assets/images/PartnerImgs/cardBg.png'),
+  onPartnerPress,
 }: Props) => {
-  const translateX = useRef(new Animated.Value(0)).current;
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollXRef = useRef(0);
+  const [isPaused, setIsPaused] = useState(false);
 
-  const loopData = useMemo(() => [...data, ...data], [data]);
+  const shouldLoop = data.length >= 5;
+  const displayData = useMemo(
+    () => (shouldLoop ? [...data, ...data] : data),
+    [data, shouldLoop],
+  );
 
   const contentWidth = (cardWidth + gap) * data.length;
 
   useEffect(() => {
-    if (!data.length) return;
+    if (!shouldLoop || isPaused || contentWidth <= 0) return;
 
-    translateX.setValue(0);
+    const stepPx = 1.2;
+    const interval = setInterval(() => {
+      scrollXRef.current += stepPx;
+      if (scrollXRef.current >= contentWidth) {
+        scrollXRef.current = 0;
+      }
+      scrollRef.current?.scrollTo({
+        x: scrollXRef.current,
+        animated: false,
+      });
+    }, 16);
 
-    const animation = Animated.loop(
-      Animated.timing(translateX, {
-        toValue: -contentWidth,
-        duration: data.length * 2500,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-
-    animation.start();
-
-    return () => {
-      animation.stop();
-    };
-  }, [data, contentWidth]);
+    return () => clearInterval(interval);
+  }, [shouldLoop, isPaused, contentWidth]);
 
   if (!data.length) return null;
+
+  const handlePress = (item: PartnerItem) => {
+    if (onPartnerPress) {
+      onPartnerPress(item);
+      return;
+    }
+
+    const link = item?.link?.trim();
+    if (!link) return;
+
+    const isExternalUrl =
+      /^https?:\/\//i.test(link) &&
+      !/^https?:\/\/([a-z0-9-]+\.)*thescriptcraft\.com(\/|$)/i.test(link);
+
+    if (isExternalUrl) {
+      Linking.openURL(link).catch(err =>
+        console.log('Failed to open partner link:', err),
+      );
+      return;
+    }
+
+    handleDeepLink(link);
+  };
 
   return (
     <View style={styles.container}>
@@ -81,42 +112,58 @@ const OurPartners = ({
       {!!description && <Text style={styles.description}>{description}</Text>}
 
       <View style={styles.sliderWrapper}>
-        <View style={styles.clip}>
-          <Animated.View
-            style={[
-              styles.row,
-              {
-                transform: [{ translateX }],
-              },
-            ]}
-          >
-            {loopData.map((item, index) => (
-              <ImageBackground
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          contentContainerStyle={styles.scrollContent}
+          onScroll={e => {
+            scrollXRef.current = e.nativeEvent.contentOffset.x;
+          }}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
+          onScrollBeginDrag={() => setIsPaused(true)}
+          onScrollEndDrag={() => setIsPaused(false)}
+          onMomentumScrollEnd={() => setIsPaused(false)}
+        >
+          {displayData.map((item, index) => {
+            const hasLink = !!item?.link?.trim();
+            return (
+              <TouchableOpacity
                 key={`${item.id ?? index}-${index}`}
-                source={cardBackground}
-                resizeMode="stretch"
-                style={[
-                  styles.card,
-                  {
-                    width: cardWidth,
-                    height: cardHeight,
-                    marginRight: gap,
-                  },
-                ]}
+                activeOpacity={hasLink ? 0.85 : 1}
+                disabled={!hasLink}
+                delayPressIn={0}
+                pressRetentionOffset={{ top: 30, left: 30, bottom: 30, right: 30 }}
+                onPress={() => hasLink && handlePress(item)}
               >
-                <Image
-                  source={
-                    item.image
-                      ? { uri: item.image }
-                      : require('../../../assets/images/fallback.png')
-                  }
-                  resizeMode="contain"
-                  style={styles.logo}
-                />
-              </ImageBackground>
-            ))}
-          </Animated.View>
-        </View>
+                <ImageBackground
+                  source={cardBackground}
+                  resizeMode="stretch"
+                  style={[
+                    styles.card,
+                    {
+                      width: cardWidth,
+                      height: cardHeight,
+                      marginRight: gap,
+                    },
+                  ]}
+                >
+                  <Image
+                    source={
+                      item.image
+                        ? { uri: item.image }
+                        : require('../../../assets/images/fallback.png')
+                    }
+                    resizeMode="contain"
+                    style={styles.logo}
+                  />
+                </ImageBackground>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
     </View>
   );
@@ -153,14 +200,10 @@ const styles = StyleSheet.create({
     marginTop: 40,
   },
 
-  clip: {
-    overflow: 'hidden',
-  },
-
-  row: {
+  scrollContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 20,
   },
 
   card: {

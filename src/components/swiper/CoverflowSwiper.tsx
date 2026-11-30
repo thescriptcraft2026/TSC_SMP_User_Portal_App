@@ -1,18 +1,28 @@
 import React, { useRef, useState, useEffect, useMemo } from 'react';
-import { View, StyleSheet, Dimensions, Animated, FlatList, Text } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Dimensions,
+  Animated,
+  FlatList,
+  Text,
+  TouchableOpacity,
+} from 'react-native';
 import FastImage from 'react-native-fast-image';
+import { ChevronRight, Ticket } from 'lucide-react-native';
 import { themeColors } from '../../theme/colors';
 import { Fonts } from '../../constants/Fonts';
 
 const { width } = Dimensions.get('window');
 
-type ItemType = {
+export type CoverflowItem = {
   id?: string | number;
-  poster: string;
+  poster: string | number;
+  link?: string | null;
 };
 
 type Props = {
-  data: ItemType[];
+  data: CoverflowItem[];
   title?: string;
   description?: string;
   cardWidth?: number;
@@ -20,6 +30,8 @@ type Props = {
   spacing?: number;
   autoPlayInterval?: number;
   autoPlay?: boolean;
+  showEnrollButton?: boolean;
+  onBannerPress?: (item: CoverflowItem) => void;
 };
 
 export default function CoverflowSwiper({
@@ -31,21 +43,31 @@ export default function CoverflowSwiper({
   spacing = 0,
   autoPlayInterval = 3000,
   autoPlay = true,
+  showEnrollButton = false,
+  onBannerPress,
 }: Props) {
   const ITEM_SIZE = cardWidth + spacing * 2;
+  const isSingle = data.length === 1;
 
   const scrollX = useRef(new Animated.Value(0)).current;
   const flatListRef = useRef<FlatList>(null);
 
-  const indexRef = useRef(1);
-  const [index, setIndex] = useState(1);
+  const indexRef = useRef(isSingle ? 0 : 1);
+  const [index, setIndex] = useState(isSingle ? 0 : 1);
 
   /** ♾ Loop Data */
   const loopData = useMemo(() => {
     if (!data?.length) return [];
+    if (data.length === 1) return data;
 
     return [data[data.length - 1], ...data, data[0]];
   }, [data]);
+
+  useEffect(() => {
+    const initial = data.length <= 1 ? 0 : 1;
+    indexRef.current = initial;
+    setIndex(initial);
+  }, [data.length]);
 
   /** 🔁 Auto Play */
   useEffect(() => {
@@ -70,7 +92,7 @@ export default function CoverflowSwiper({
 
   /** ♾ Infinite Loop */
   const onMomentumEnd = (e: any) => {
-    if (!data.length) return;
+    if (data.length <= 1) return;
 
     let i = Math.round(e.nativeEvent.contentOffset.x / ITEM_SIZE);
 
@@ -90,18 +112,25 @@ export default function CoverflowSwiper({
     setIndex(i);
   };
 
-  const renderItem = ({ item, index: i }: any) => {
+  const renderItem = ({ item, index: i }: { item: CoverflowItem; index: number }) => {
     const inputRange = [
       (i - 1) * ITEM_SIZE,
       i * ITEM_SIZE,
       (i + 1) * ITEM_SIZE,
     ];
 
-    const scale = scrollX.interpolate({
-      inputRange,
-      outputRange: [0.82, 1, 0.82],
-      extrapolate: 'clamp',
-    });
+    const scale = isSingle
+      ? 1
+      : scrollX.interpolate({
+          inputRange,
+          outputRange: [0.82, 1, 0.82],
+          extrapolate: 'clamp',
+        });
+
+    const isCenter = isSingle || i === index;
+    const canPress = isCenter && !!item?.link && !!onBannerPress;
+    const imageSource =
+      typeof item?.poster === 'string' ? { uri: item.poster } : item?.poster;
 
     return (
       <Animated.View
@@ -115,11 +144,33 @@ export default function CoverflowSwiper({
           },
         ]}
       >
-        <FastImage
-          source={{ uri: item?.poster }}
-          style={styles.image}
-          resizeMode={FastImage.resizeMode.cover}
-        />
+        <TouchableOpacity
+          activeOpacity={canPress ? 0.9 : 1}
+          disabled={!canPress}
+          onPress={() => canPress && onBannerPress?.(item)}
+          style={styles.cardTouchable}
+        >
+          <FastImage
+            source={imageSource}
+            style={styles.image}
+            resizeMode={FastImage.resizeMode.cover}
+          />
+          {showEnrollButton && isCenter && !!item?.link && (
+            <View style={styles.enrollButtonWrap} pointerEvents="box-none">
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => onBannerPress?.(item)}
+                style={styles.enrollButtonOuter}
+              >
+                <View style={styles.enrollButtonInner}>
+                  <Ticket size={14} color="#241604" strokeWidth={2.2} />
+                  <Text style={styles.enrollButtonText}>ENROLL NOW</Text>
+                  <ChevronRight size={14} color="#241604" strokeWidth={2.75} />
+                </View>
+              </TouchableOpacity>
+            </View>
+          )}
+        </TouchableOpacity>
       </Animated.View>
     );
   };
@@ -161,7 +212,8 @@ export default function CoverflowSwiper({
           snapToInterval={ITEM_SIZE}
           decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
-          initialScrollIndex={1}
+          scrollEnabled={data.length > 1}
+          initialScrollIndex={isSingle ? 0 : 1}
           keyExtractor={(item, i) => `coverflow-${item?.id || 'item'}-${i}`}
           getItemLayout={(_, i) => ({
             length: ITEM_SIZE,
@@ -210,9 +262,55 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 
+  cardTouchable: {
+    width: '100%',
+    height: '100%',
+    position: 'relative',
+  },
+
   image: {
     width: '100%',
     height: '100%',
+  },
+
+  enrollButtonWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 30,
+  },
+
+  enrollButtonOuter: {
+    padding: 2.5,
+    borderRadius: 999,
+    backgroundColor: '#d49b27',
+    shadowColor: '#eb9d08',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+
+  enrollButtonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#f5cc66',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 248, 214, 0.75)',
+  },
+
+  enrollButtonText: {
+    color: '#241604',
+    fontSize: 11,
+    fontFamily: Fonts.Bold,
+    letterSpacing: 0.9,
   },
 
   dots: {

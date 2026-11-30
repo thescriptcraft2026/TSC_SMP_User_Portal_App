@@ -1097,6 +1097,14 @@ export default function HomeScreen() {
       return (
         <PostCard
           {...post}
+          creator={post?.user || post?.creator || {
+            id: post?.userId,
+            user_name: post?.user_name,
+            name: post?.userName,
+            profile_photo_path: post?.userAvatar,
+            isFollowing: post?.isFollowing,
+            chat_id: post?.chat_id,
+          }}
           liked={likedIds?.includes(actionPost?.id)}
           likeCount={
             likeCountMap?.hasOwnProperty(actionPost?.id)

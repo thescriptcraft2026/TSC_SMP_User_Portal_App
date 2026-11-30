@@ -2,6 +2,7 @@
 
 import {
   Animated,
+  Linking,
   Platform,
   RefreshControl,
   StatusBar,
@@ -12,7 +13,10 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 
-import CoverflowSwiper from '../../components/swiper/CoverflowSwiper';
+import CoverflowSwiper, {
+  CoverflowItem,
+} from '../../components/swiper/CoverflowSwiper';
+import { handleDeepLink } from '../../utils/handleDeepLink';
 import HomeHeader from '../Home/components/Header/HomeHeader';
 import OurPartners from './components/OurPartners';
 import { themeColors } from '../../theme/colors';
@@ -79,6 +83,24 @@ const StaticScreen = () => {
     }
   };
 
+  const handleUpcomingBannerPress = (item: CoverflowItem) => {
+    const link = item?.link?.trim();
+    if (!link) return;
+
+    const isExternalUrl =
+      /^https?:\/\//i.test(link) &&
+      !/^https?:\/\/([a-z0-9-]+\.)*thescriptcraft\.com(\/|$)/i.test(link);
+
+    if (isExternalUrl) {
+      Linking.openURL(link).catch(err =>
+        console.log('Failed to open upcoming banner link:', err),
+      );
+      return;
+    }
+
+    handleDeepLink(link);
+  };
+
   return (
     <SafeAreaView
       style={[styles.root, { backgroundColor: bg }]}
@@ -140,6 +162,31 @@ const StaticScreen = () => {
         {rows?.map((row: any, index: number) => {
           // BANNERS
           if (row?.row_type === 'banners') {
+            const isUpcomingContestsSection =
+              (row?.title || '').trim().toLowerCase() === 'upcoming contests';
+
+            const sortedBanners: CoverflowItem[] = [...(row?.images || [])]
+              .sort(
+                (a: any, b: any) =>
+                  (a?.position || 0) - (b?.position || 0),
+              )
+              .map((img: any) => ({
+                id: img?.id,
+                poster: img?.image,
+                link: img?.link,
+              }));
+
+            const bannerData: CoverflowItem[] =
+              isUpcomingContestsSection && sortedBanners.length === 0
+                ? [
+                    {
+                      id: 'upcoming-contest-coming-soon',
+                      poster: require('../../assets/images/new-contest-coming-soon.jpg'),
+                      link: null,
+                    },
+                  ]
+                : sortedBanners;
+
             return (
               <View
                 key={`${row?.row_type}-${row?.id}-${index}`}
@@ -148,17 +195,12 @@ const StaticScreen = () => {
                 <CoverflowSwiper
                   title={row?.title}
                   description={row?.description}
-                  data={
-                    [...(row?.images || [])]
-                      .sort(
-                        (a: any, b: any) =>
-                          (a?.position || 0) - (b?.position || 0),
-                      )
-                      .map((img: any) => ({
-                        id: img?.id,
-                        poster: img?.image,
-                        link: img?.link,
-                      }))
+                  data={bannerData}
+                  showEnrollButton={isUpcomingContestsSection}
+                  onBannerPress={
+                    isUpcomingContestsSection
+                      ? handleUpcomingBannerPress
+                      : undefined
                   }
                 />
               </View>
