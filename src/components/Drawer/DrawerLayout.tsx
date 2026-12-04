@@ -97,6 +97,7 @@ const DrawerLayout = ({ children, enableGesture = false }: any) => {
       <View style={styles.container}>
         {/* Drawer */}
         <Animated.View
+          pointerEvents={open ? 'auto' : 'none'}
           renderToHardwareTextureAndroid
           style={[
             styles.drawer,

@@ -198,7 +198,12 @@ const AddSynopsis = () => {
 
       navigation.goBack();
     } catch (error: any) {
-      show({ type: 'error', title: error?.message || 'Error' });
+      const message = typeof error === 'string'
+        ? error
+        : error?.response?.data?.errors?.[0]?.message ||
+          error?.response?.data?.message || error?.message ||
+          'Unable to create synopsis. Please try again.';
+      show({ type: 'error', title: message });
     } finally {
       setSubmitting(false);
     }
@@ -370,7 +375,7 @@ const AddSynopsis = () => {
                 return text.length > 0 || 'Content cannot be empty';
               },
             }}
-            render={() => (
+            render={({ field: { value } }) => (
               <>
                 <RichEditor
                   key={book?.id ? `edit-${book.id}` : 'new'}
@@ -416,7 +421,7 @@ const AddSynopsis = () => {
                       color: '#eae17f',
                     }}
                   >
-                    Minimum 250 characters required
+                    {(value || '').replace(/<[^>]*>/g, '').trim().length} characters · Minimum 250 required
                   </Text>
                 </View>
               </>

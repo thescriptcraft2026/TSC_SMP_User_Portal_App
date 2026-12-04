@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
+  Animated,
+  Easing,
   Text,
   StyleSheet,
   Image,
@@ -50,21 +52,70 @@ const OurPartners = ({
 }: Props) => {
   const scrollRef = useRef<ScrollView>(null);
   const scrollXRef = useRef(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const isPausedRef = useRef(false);
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const iosTranslateX = useRef(new Animated.Value(0)).current;
+  const [manuallyScrolling, setManuallyScrolling] = useState(false);
+  const iosLoop = Platform.OS === 'ios' && data.length >= 5;
 
-  const shouldLoop = data.length >= 5;
+  // Repeated native scrollTo calls on iOS can cancel touches elsewhere in
+  // the parent ScrollView. Animate the logo track instead on iOS.
+  const shouldLoop = Platform.OS !== 'ios' && data.length >= 5;
   const displayData = useMemo(
-    () => (shouldLoop ? [...data, ...data] : data),
-    [data, shouldLoop],
+    () => (iosLoop ? [...data, ...data, ...data] : shouldLoop ? [...data, ...data] : data),
+    [data, shouldLoop, iosLoop],
   );
 
   const contentWidth = (cardWidth + gap) * data.length;
 
   useEffect(() => {
-    if (!shouldLoop || isPaused || contentWidth <= 0) return;
+    if (!iosLoop || manuallyScrolling || contentWidth <= 0) return;
+    iosTranslateX.setValue(0);
+    const animation = Animated.loop(Animated.timing(iosTranslateX, {
+      toValue: -contentWidth,
+      duration: Math.round(contentWidth / 40 * 1000),
+      easing: Easing.linear,
+      useNativeDriver: true,
+      isInteraction: false,
+    }));
+    animation.start();
+    return () => animation.stop();
+  }, [iosLoop, manuallyScrolling, contentWidth, iosTranslateX]);
 
-    const stepPx = 1.2;
+  const pauseAutoScroll = () => {
+    if (resumeTimerRef.current) {
+      clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
+    isPausedRef.current = true;
+  };
+
+  const scheduleResumeAutoScroll = (delayMs = 600) => {
+    if (resumeTimerRef.current) {
+      clearTimeout(resumeTimerRef.current);
+    }
+    resumeTimerRef.current = setTimeout(() => {
+      isPausedRef.current = false;
+      if (iosLoop && contentWidth > 0) {
+        const offset = ((scrollXRef.current % contentWidth) + contentWidth) % contentWidth;
+        scrollRef.current?.scrollTo({ x: offset, animated: false });
+        scrollXRef.current = offset;
+        setManuallyScrolling(false);
+      }
+      resumeTimerRef.current = null;
+    }, iosLoop ? Math.max(delayMs, 2500) : delayMs);
+  };
+
+  useEffect(() => () => {
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoop || contentWidth <= 0) return;
+
+    const stepPx = 1.28;
     const interval = setInterval(() => {
+      if (isPausedRef.current) return;
       scrollXRef.current += stepPx;
       if (scrollXRef.current >= contentWidth) {
         scrollXRef.current = 0;
@@ -73,10 +124,16 @@ const OurPartners = ({
         x: scrollXRef.current,
         animated: false,
       });
-    }, 16);
+    }, 32);
 
-    return () => clearInterval(interval);
-  }, [shouldLoop, isPaused, contentWidth]);
+    return () => {
+      clearInterval(interval);
+      if (resumeTimerRef.current) {
+        clearTimeout(resumeTimerRef.current);
+        resumeTimerRef.current = null;
+      }
+    };
+  }, [shouldLoop, contentWidth]);
 
   if (!data.length) return null;
 
@@ -115,18 +172,35 @@ const OurPartners = ({
         <ScrollView
           ref={scrollRef}
           horizontal
+          scrollEnabled
+          directionalLockEnabled
+          nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={16}
-          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={32}
           onScroll={e => {
             scrollXRef.current = e.nativeEvent.contentOffset.x;
           }}
-          onTouchStart={() => setIsPaused(true)}
-          onTouchEnd={() => setIsPaused(false)}
-          onScrollBeginDrag={() => setIsPaused(true)}
-          onScrollEndDrag={() => setIsPaused(false)}
-          onMomentumScrollEnd={() => setIsPaused(false)}
+          onScrollBeginDrag={() => {
+            pauseAutoScroll();
+            if (iosLoop) {
+              iosTranslateX.stopAnimation(value => {
+                setManuallyScrolling(true);
+                requestAnimationFrame(() => {
+                  scrollRef.current?.scrollTo({ x: -value, animated: false });
+                });
+              });
+            }
+          }}
+          onScrollEndDrag={() => scheduleResumeAutoScroll(600)}
+          onMomentumScrollEnd={() => scheduleResumeAutoScroll(600)}
         >
+          <Animated.View style={[
+            styles.scrollContent,
+            iosLoop && !manuallyScrolling
+              ? { transform: [{ translateX: iosTranslateX }] }
+              : undefined,
+          ]}>
           {displayData.map((item, index) => {
             const hasLink = !!item?.link?.trim();
             return (
@@ -136,7 +210,13 @@ const OurPartners = ({
                 disabled={!hasLink}
                 delayPressIn={0}
                 pressRetentionOffset={{ top: 30, left: 30, bottom: 30, right: 30 }}
-                onPress={() => hasLink && handlePress(item)}
+                onPressIn={pauseAutoScroll}
+                onPressOut={() => scheduleResumeAutoScroll(600)}
+                onPress={() => {
+                  pauseAutoScroll();
+                  if (hasLink) handlePress(item);
+                  scheduleResumeAutoScroll(800);
+                }}
               >
                 <ImageBackground
                   source={cardBackground}
@@ -163,6 +243,7 @@ const OurPartners = ({
               </TouchableOpacity>
             );
           })}
+          </Animated.View>
         </ScrollView>
       </View>
     </View>
@@ -198,6 +279,7 @@ const styles = StyleSheet.create({
 
   sliderWrapper: {
     marginTop: 40,
+    overflow: 'hidden',
   },
 
   scrollContent: {

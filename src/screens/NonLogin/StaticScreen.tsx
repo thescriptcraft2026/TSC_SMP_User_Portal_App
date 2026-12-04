@@ -5,13 +5,14 @@ import {
   Linking,
   Platform,
   RefreshControl,
+  ScrollView,
   StatusBar,
   StyleSheet,
   useColorScheme,
   View,
 } from 'react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import { TabActions, useNavigation } from '@react-navigation/native';
 
 import CoverflowSwiper, {
   CoverflowItem,
@@ -43,6 +44,8 @@ import ContactSection from './components/ContactSection';
 import Collaborate from './components/Collaborate';
 
 const HEADER_HEIGHT = Platform.OS === 'ios' ? 50 : 100;
+// Temporary isolation test; restore full Home by setting this to false.
+const HERO_ONLY_TEST = false;
 
 const StaticScreen = () => {
   const navigation = useNavigation<any>();
@@ -68,7 +71,7 @@ const StaticScreen = () => {
     dispatch(fetchBanners());
   }, []);
 
-  if (loading) {
+  if (loading && !HERO_ONLY_TEST) {
     return <AppLoader visible={true} />;
   }
 
@@ -101,6 +104,48 @@ const StaticScreen = () => {
     handleDeepLink(link);
   };
 
+  if (HERO_ONLY_TEST) {
+    return (
+      <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+        <ScrollView style={styles.scroll} keyboardShouldPersistTaps="always">
+          <HeroBanner onGetStarted={() => navigation.navigate('Feed')} />
+          {rows?.filter((row: any) => row?.row_type === 'partners')
+            .map((row: any, index: number) => (
+              <OurPartners
+                key={`test-partners-${row.id}-${index}`}
+                title={row.title}
+                description={row.description}
+                data={[...(row.images || [])]
+                  .sort((a: any, b: any) => (a.position || 0) - (b.position || 0))
+                  .map((image: any) => ({ id: image.id, image: image.image, link: image.link }))}
+              />
+            ))}
+          {rows?.filter((row: any) =>
+            row?.row_type === 'banners' &&
+            (row?.title || '').trim().toLowerCase() === 'upcoming contests',
+          ).map((row: any, index: number) => (
+            <View key={`test-contests-${row.id}-${index}`} style={styles.swiperContainer}>
+              <CoverflowSwiper
+                title={row.title}
+                description={row.description}
+                data={[...(row.images || [])]
+                  .sort((a: any, b: any) => (a.position || 0) - (b.position || 0))
+                  .map((image: any) => ({ id: image.id, poster: image.image, link: image.link }))}
+                showEnrollButton
+                onBannerPress={handleUpcomingBannerPress}
+              />
+            </View>
+          ))}
+        </ScrollView>
+        <HomeHeader
+          headerOffset={headerOffset}
+          showTabs={false}
+          notificationCount={totalNotificationCount}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView
       style={[styles.root, { backgroundColor: bg }]}
@@ -110,24 +155,14 @@ const StaticScreen = () => {
         translucent
         barStyle={'light-content'}
       />
-
-      {/* Header */}
-      <HomeHeader
-        headerOffset={headerOffset}
-        pagerRef={pagerRef}
-        pagerScroll={pagerScroll}
-        showTabs={false}
-        notificationCount={totalNotificationCount}
-      />
-
-      <Animated.ScrollView
+      <ScrollView
+        style={styles.scroll}
         bounces={false}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        removeClippedSubviews={false}
         contentContainerStyle={styles.content}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: headerOffset } } }],
-          { useNativeDriver: false },
-        )}
+        onScroll={event => headerOffset.setValue(event.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
@@ -140,23 +175,29 @@ const StaticScreen = () => {
         }
       >
 
+        <View collapsable={false} style={styles.pageContent}>
         {/* Background Patterns */}
         <FastImage
+          pointerEvents="none"
           source={require('../../assets/images/awards-bg-removebg-preview.png')}
           style={styles.leftPattern}
           resizeMode="contain"
         />
 
         <FastImage
+          pointerEvents="none"
           source={require('../../assets/images/about-pattern.png')}
           style={styles.rightPattern}
           resizeMode="contain"
         />
 
         <HeroBanner onGetStarted={() => {
-          navigation.navigate('BottomTab', {
-            screen: 'Feed',
-          });
+          const state = navigation.getState();
+          if (state.type === 'tab' && state.routeNames.includes('Feed')) {
+            navigation.dispatch({ ...TabActions.jumpTo('Feed'), target: state.key });
+          } else {
+            navigation.navigate('BottomTab', { screen: 'Feed' });
+          }
         }} />
 
         {rows?.map((row: any, index: number) => {
@@ -398,7 +439,15 @@ const StaticScreen = () => {
         <TestimonialSection />
         <ContactSection />
         <FooterSection />
-      </Animated.ScrollView>
+        </View>
+      </ScrollView>
+      <HomeHeader
+        headerOffset={headerOffset}
+        pagerRef={pagerRef}
+        pagerScroll={pagerScroll}
+        showTabs={false}
+        notificationCount={totalNotificationCount}
+      />
     </SafeAreaView>
   );
 };
@@ -406,6 +455,12 @@ const StaticScreen = () => {
 export default StaticScreen;
 
 const styles = StyleSheet.create({
+  pageContent: {
+    position: 'relative',
+  },
+  scroll: {
+    flex: 1,
+  },
   root: {
     flex: 1,
   },

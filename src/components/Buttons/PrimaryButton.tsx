@@ -96,6 +96,8 @@ const PrimaryButton = ({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
       onPress={isDisabled ? undefined : onPress}
       onPressIn={pressIn}
       onPressOut={pressOut}

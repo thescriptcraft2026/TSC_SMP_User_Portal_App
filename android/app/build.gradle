@@ -85,8 +85,8 @@ android {
         applicationId "com.rnscriptcarft"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 72
-        versionName "1.10.24"
+        versionCode 73
+        versionName "1.10.25"
         resValue "string", "build_config_package", "com.rnscriptcarft"
         externalNativeBuild {
             cmake {

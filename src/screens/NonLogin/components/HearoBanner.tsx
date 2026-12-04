@@ -12,21 +12,23 @@ import ArrowUpRight from '../../../assets/SVG/ArrowUpRight';
 
 
 type HeroBannerProps = {
-    onGetStarted?: () => void;
+    onGetStarted: () => void;
 };
 
 const HeroBanner = ({ onGetStarted }: HeroBannerProps) => {
     return (
+        <>
         <ImageBackground
             source={require('../../../assets/images/brightend_image_under_1mb.webp')}
             style={styles.container}
             resizeMode="cover">
 
             {/* Dark Overlay */}
-            <View style={styles.overlay} />
+            <View style={styles.overlay} pointerEvents="none" />
 
             {/* Left → Right Gradient */}
             <LinearGradient
+                pointerEvents="none"
                 colors={[
                     'rgba(0,0,0,0.75)',
                     'rgba(0,0,0,0.35)',
@@ -64,6 +66,9 @@ const HeroBanner = ({ onGetStarted }: HeroBannerProps) => {
                 {/* Button */}
 
                 <TouchableOpacity style={styles.button} activeOpacity={0.9}
+                    accessibilityRole="button"
+                    accessibilityLabel="Get Started"
+                    testID="home-get-started"
                     onPress={onGetStarted}>
 
                     <Text style={styles.buttonText}>
@@ -77,6 +82,7 @@ const HeroBanner = ({ onGetStarted }: HeroBannerProps) => {
             </View>
 
         </ImageBackground>
+        </>
     );
 };
 

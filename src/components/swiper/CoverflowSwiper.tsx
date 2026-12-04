@@ -81,13 +81,25 @@ export default function CoverflowSwiper({
   }, [autoPlay, autoPlayInterval, data.length]);
 
   const scrollTo = (i: number, animated = true) => {
+    const safeIndex =
+      data.length <= 1
+        ? 0
+        : Math.max(0, Math.min(i, loopData.length - 1));
+
     flatListRef.current?.scrollToOffset({
-      offset: i * ITEM_SIZE,
+      offset: safeIndex * ITEM_SIZE,
       animated,
     });
 
-    indexRef.current = i;
-    setIndex(i);
+    const normalizedIndex =
+      data.length > 1 && safeIndex === loopData.length - 1
+        ? 1
+        : data.length > 1 && safeIndex === 0
+          ? data.length
+          : safeIndex;
+
+    indexRef.current = normalizedIndex;
+    setIndex(normalizedIndex);
   };
 
   /** ♾ Infinite Loop */
@@ -128,7 +140,7 @@ export default function CoverflowSwiper({
         });
 
     const isCenter = isSingle || i === index;
-    const canPress = isCenter && !!item?.link && !!onBannerPress;
+    const canPress = !!item?.link && !!onBannerPress;
     const imageSource =
       typeof item?.poster === 'string' ? { uri: item.poster } : item?.poster;
 
@@ -156,19 +168,19 @@ export default function CoverflowSwiper({
             resizeMode={FastImage.resizeMode.cover}
           />
           {showEnrollButton && isCenter && !!item?.link && (
-            <View style={styles.enrollButtonWrap} pointerEvents="box-none">
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => onBannerPress?.(item)}
-                style={styles.enrollButtonOuter}
-              >
+            <TouchableOpacity
+              style={styles.enrollButtonWrap}
+              activeOpacity={0.8}
+              onPress={() => onBannerPress?.(item)}
+            >
+              <View style={styles.enrollButtonOuter}>
                 <View style={styles.enrollButtonInner}>
                   <Ticket size={14} color="#241604" strokeWidth={2.2} />
                   <Text style={styles.enrollButtonText}>ENROLL NOW</Text>
                   <ChevronRight size={14} color="#241604" strokeWidth={2.75} />
                 </View>
-              </TouchableOpacity>
-            </View>
+              </View>
+            </TouchableOpacity>
           )}
         </TouchableOpacity>
       </Animated.View>

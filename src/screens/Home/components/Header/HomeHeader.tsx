@@ -137,6 +137,7 @@ const HomeHeader = ({
       {/* BLUR BACKGROUND */}
       {Platform.OS === 'ios' ? (
         <Animated.View
+          pointerEvents="none"
           style={[StyleSheet.absoluteFill, { opacity: blurOpacity }]}
         >
           <BlurView

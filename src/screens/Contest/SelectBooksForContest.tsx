@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Dimensions, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import FastImage from 'react-native-fast-image';
@@ -35,7 +35,7 @@ const SelectBooksForContest = () => {
   const [search, setSearch] = useState('');
   const [selectedItems, setSelectedItems] = useState<Array<{ id: string; content_type: ContentType }>>([]);
 
-  React.useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
     setLoading(true); setError(false);
     const userId = user?.id || user?.user_id;
@@ -48,7 +48,7 @@ const SelectBooksForContest = () => {
       .catch(() => active && setError(true))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [search, user]);
+  }, [search, user]));
 
   const eligible = useCallback((items: any[]) => items.filter(item => {
     const userId = user?.id || user?.user_id;
@@ -107,9 +107,9 @@ const SelectBooksForContest = () => {
   return <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
     <AuthHeader showBack title="Select Books & Synopses" onBack={() => navigation.goBack()} />
     <FlatList data={eligibleBooks} numColumns={2} keyExtractor={item => String(item.id)} showsVerticalScrollIndicator={false} columnWrapperStyle={styles.row} contentContainerStyle={styles.content} renderItem={renderBook}
-      ListHeaderComponent={<View><View style={styles.intro}><View style={styles.typePill}><Ionicons name="book-outline" size={15} color={themeColors.primary} /><Text style={styles.typeText}>BOOK CONTEST</Text></View><Text style={styles.title} numberOfLines={2}>{contest.title || 'Book Contest'}</Text><Text style={styles.meta}>Submit up to {limit} books or synopses · Ends {formatDate(contest.end_date)}</Text></View><View style={styles.searchBox}><Ionicons name="search-outline" size={19} color="#8C8C95" /><TextInput value={search} onChangeText={setSearch} placeholder="Search books and synopses" placeholderTextColor="#777780" style={styles.searchInput} /></View><View style={styles.selectionBar}><Text style={styles.selectionText}>{selectedItems.length} of {limit} selected</Text><Text style={styles.hint}>{selectedItems.length === limit ? 'Limit reached' : 'Choose your strongest work'}</Text></View><Text style={styles.sectionTitle}>Books</Text></View>}
+      ListHeaderComponent={<View><View style={styles.intro}><View style={styles.typePill}><Ionicons name="book-outline" size={15} color={themeColors.primary} /><Text style={styles.typeText}>BOOK CONTEST</Text></View><Text style={styles.title} numberOfLines={2}>{contest.title || 'Book Contest'}</Text><Text style={styles.meta}>Create and publish a book or synopsis, then select it below to participate.</Text><Text style={styles.meta}>Submit up to {limit} books or synopses · Ends {formatDate(contest.end_date)}</Text></View><View style={styles.searchBox}><Ionicons name="search-outline" size={19} color="#8C8C95" /><TextInput value={search} onChangeText={setSearch} placeholder="Search books and synopses" placeholderTextColor="#777780" style={styles.searchInput} /></View><View style={styles.selectionBar}><Text style={styles.selectionText}>{selectedItems.length} of {limit} selected</Text><Text style={styles.hint}>{selectedItems.length === limit ? 'Limit reached' : 'Choose your strongest work'}</Text></View><Text style={styles.sectionTitle}>Books</Text><View style={{ marginBottom: 12 }} accessible={false}><PrimaryButton title="Create Book" variant="outline" marginTop={0} onPress={() => navigation.navigate('AddBook')} /></View></View>}
       ListEmptyComponent={loading ? <View style={styles.empty}><CardSkeleton width={CARD_WIDTH} height={255} /><ActivityIndicator color={themeColors.primary} /></View> : <View style={styles.empty}><Ionicons name={error ? 'alert-circle-outline' : 'library-outline'} size={42} color={themeColors.primary} /><Text style={styles.emptyTitle}>{error ? 'Unable to load content' : 'No eligible books found'}</Text><Text style={styles.emptyText}>{error ? 'Please try again in a moment.' : 'Published books you own will appear here.'}</Text></View>}
-      ListFooterComponent={<View><Text style={styles.sectionTitle}>Synopses</Text>{eligibleSynopses.length ? eligibleSynopses.map(item => { const selected = isSelected(item, 'synopsis'); const image = getImage(item); return <View key={String(item.id)} style={[styles.synopsisRow, selected && styles.selectedBook]}><FastImage source={image ? { uri: image } : require('../../assets/images/book-1.png')} style={styles.synopsisImage} resizeMode={FastImage.resizeMode.cover} /><View style={styles.synopsisCopy}><Text style={styles.synopsisTitle} numberOfLines={2}>{item.title}</Text><Text style={styles.synopsisText} numberOfLines={4}>{stripHtml(item.story || item.synopsis) || 'No synopsis text available.'}</Text></View><TouchableOpacity style={[styles.check, selected && styles.checkActive]} onPress={() => toggleItem(item, 'synopsis')}><Ionicons name={selected ? 'checkmark' : 'add'} size={18} color={selected ? '#09090d' : '#fff'} /></TouchableOpacity></View>; }) : <Text style={styles.emptyText}>No eligible synopses found.</Text>}</View>}
+      ListFooterComponent={<View><Text style={styles.sectionTitle}>Synopses</Text><View style={{ marginBottom: 12 }} accessible={false}><PrimaryButton title="Create Synopsis" variant="outline" marginTop={0} onPress={() => navigation.navigate('AddSynopsis')} /></View>{eligibleSynopses.length ? eligibleSynopses.map(item => { const selected = isSelected(item, 'synopsis'); const image = getImage(item); return <View key={String(item.id)} style={[styles.synopsisRow, selected && styles.selectedBook]}><FastImage source={image ? { uri: image } : require('../../assets/images/book-1.png')} style={styles.synopsisImage} resizeMode={FastImage.resizeMode.cover} /><View style={styles.synopsisCopy}><Text style={styles.synopsisTitle} numberOfLines={2}>{item.title}</Text><Text style={styles.synopsisText} numberOfLines={4}>{stripHtml(item.story || item.synopsis) || 'No synopsis text available.'}</Text></View><TouchableOpacity style={[styles.check, selected && styles.checkActive]} onPress={() => toggleItem(item, 'synopsis')}><Ionicons name={selected ? 'checkmark' : 'add'} size={18} color={selected ? '#09090d' : '#fff'} /></TouchableOpacity></View>; }) : <Text style={styles.emptyText}>{loading ? 'Loading synopses…' : error ? 'Unable to load synopses. Please try again in a moment.' : 'No eligible synopses found. Published synopses you own will appear here.'}</Text>}</View>}
     />
     <View style={styles.footer}><PrimaryButton title={`Submit ${selectedItems.length ? `${selectedItems.length} Item${selectedItems.length > 1 ? 's' : ''}` : 'Items'}`} onPress={() => submitItems()} disabled={!selectedItems.length} marginTop={0} /></View>
   </SafeAreaView>;

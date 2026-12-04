@@ -551,7 +551,7 @@ const ContestDetails = () => {
                   {formatCount(participantsCount)}
                 </Text>
 
-                <Text style={styles.overlayLabel}>Participated</Text>
+                <Text style={styles.overlayLabel}>Participants</Text>
               </View>
             </View>
 
@@ -795,7 +795,7 @@ const ContestDetails = () => {
                   <View style={styles.timelineDotInner} />
                 </View>
 
-                <Text style={styles.timelineLabel}>Deadline</Text>
+                <Text style={styles.timelineLabel}>End Date</Text>
 
                 <Text style={styles.timelineDate}>
                   {formatDate(selectedContest?.end_date)}
@@ -809,7 +809,7 @@ const ContestDetails = () => {
                     <View style={styles.timelineDotInner} />
                   </View>
 
-                  <Text style={styles.timelineLabel}>Voting Ends</Text>
+                  <Text style={styles.timelineLabel}>Results</Text>
 
                   <Text style={styles.timelineDate}>
                     {formatDate(selectedContest?.voting_open_till_date)}
