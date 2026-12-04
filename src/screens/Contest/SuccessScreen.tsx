@@ -15,13 +15,20 @@ import Ionicons from '@react-native-vector-icons/ionicons';
 import { Fonts } from '../../constants/Fonts';
 import PrimaryButton from '../../components/Buttons/PrimaryButton';
 import { useToast } from '../../components/Toast/ToastProvider';
+import { useSelector } from 'react-redux';
+import { hasContestStarted } from '../../utils/contest';
 
 const SuccessScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { show } = useToast();
+  const { selectedContest } = useSelector((state: any) => state.contest);
 
-  const { contestId, participantId, shareToken, title, bookContest, selectedBooks = [], selectedSynopses = [] } = route.params || {};
+  const { contestId, participantId, shareToken, title, bookContest, startDate: paramStartDate, selectedBooks = [], selectedSynopses = [] } = route.params || {};
+  const effectiveStartDate =
+    paramStartDate ||
+    (String(selectedContest?.id) === String(contestId) ? selectedContest?.start_date : undefined);
+  const isContestUpcoming = effectiveStartDate ? !hasContestStarted(effectiveStartDate) : false;
   const selectedCount = selectedBooks.length + selectedSynopses.length;
 
   const [copied, setCopied] = useState(false);
@@ -63,7 +70,13 @@ const SuccessScreen = () => {
   };
 
   const goToContest = () => {
-    navigation.pop(2);
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else if (contestId) {
+      navigation.replace('ContestDetails', { contestId, id: contestId });
+    } else {
+      navigation.navigate('BottomTab');
+    }
   };
 
   const viewSubmission = () => {
@@ -190,7 +203,7 @@ const SuccessScreen = () => {
 
         {/* Secondary Navigation Options */}
         <View style={styles.secondaryActions}>
-          {!!participantId && (
+          {!!participantId && !isContestUpcoming && (
             <PrimaryButton
               title="View Submission"
               variant="outline"

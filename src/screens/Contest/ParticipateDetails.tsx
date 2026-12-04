@@ -50,6 +50,7 @@ import { verticalScaleSize } from '../../utils/responsive';
 import { clearLogs } from '../../utils/simpleCrashLogger';
 import { useShare } from '../../hooks/useShare';
 import CreatorInlineActions from '../../components/CreatorInlineActions';
+import { hasContestStarted } from '../../utils/contest';
 
 const ParticipateDetails = () => {
   const navigation = useNavigation<any>();
@@ -188,6 +189,20 @@ const ParticipateDetails = () => {
             ? participantError
             : 'Unable to load participant details. Please try again later.'
         }
+        showButton={true}
+      />
+    );
+  }
+
+  const isContestUpcoming = selectedParticipant?.contest?.start_date
+    ? !hasContestStarted(selectedParticipant.contest.start_date)
+    : false;
+
+  if (isContestUpcoming) {
+    return (
+      <NotFoundScreen
+        title="Submissions Locked"
+        description="Submissions will be visible once the contest starts."
         showButton={true}
       />
     );

@@ -16,6 +16,9 @@ import { formatDate } from '../../utils/date';
 import { stripHtml } from '../../utils/html';
 import { useToast } from '../../components/Toast/ToastProvider';
 import api from '../../../Instance/Instance';
+import ContestSubmitConfirmModal, {
+  SubmissionSummaryItem,
+} from './components/ContestSubmitConfirmModal';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 34) / 2;
@@ -34,6 +37,8 @@ const SelectBooksForContest = () => {
   const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedItems, setSelectedItems] = useState<Array<{ id: string; content_type: ContentType }>>([]);
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -80,15 +85,43 @@ const SelectBooksForContest = () => {
     setSelectedItems(current => [...current, { id, content_type }]);
   };
 
+  const confirmSummaryItems = useMemo<SubmissionSummaryItem[]>(() => {
+    const pickedBooks = eligibleBooks.filter(item =>
+      selectedItems.some(s => s.id === String(item.id) && s.content_type === 'book'),
+    );
+    const pickedSynopses = eligibleSynopses.filter(item =>
+      selectedItems.some(s => s.id === String(item.id) && s.content_type === 'synopsis'),
+    );
+    const items: SubmissionSummaryItem[] = [];
+    if (pickedBooks.length) {
+      items.push({
+        label: `Selected Books (${pickedBooks.length})`,
+        value: pickedBooks.map(b => `• ${b.title}`).join('\n'),
+        numberOfLines: 6,
+      });
+    }
+    if (pickedSynopses.length) {
+      items.push({
+        label: `Selected Synopses (${pickedSynopses.length})`,
+        value: pickedSynopses.map(s => `• ${s.title}`).join('\n'),
+        numberOfLines: 6,
+      });
+    }
+    return items;
+  }, [eligibleBooks, eligibleSynopses, selectedItems]);
+
   const submitItems = async () => {
-    if (!selectedItems.length) return;
+    if (!selectedItems.length || submitting) return;
+    setSubmitting(true);
     try {
       const response = await api.post(`/contest/book-submission/${contest.id}`, { items: selectedItems });
       const submission = response?.data?.data;
       const selectedBooks = submission?.books || eligibleBooks.filter(item => selectedItems.some(selected => selected.id === String(item.id) && selected.content_type === 'book'));
       const selectedSynopses = submission?.synopses || eligibleSynopses.filter(item => selectedItems.some(selected => selected.id === String(item.id) && selected.content_type === 'synopsis'));
-      navigation.replace('SuccessScreen', { contestId: contest.id, title: contest.title, bookContest: true, selectedBooks, selectedSynopses, selectedItems, participantId: submission?.id, shareToken: submission?.share_token });
+      setConfirmVisible(false);
+      navigation.replace('SuccessScreen', { contestId: contest.id, title: contest.title, startDate: contest.start_date, bookContest: true, selectedBooks, selectedSynopses, selectedItems, participantId: submission?.id, shareToken: submission?.share_token });
     } catch (submitError: any) {
+      setConfirmVisible(false);
       show({
         type: 'error',
         title:
@@ -96,6 +129,8 @@ const SelectBooksForContest = () => {
             ? 'This same selection was already submitted.'
             : submitError?.response?.data?.message || 'Unable to submit items. Please try again.',
       });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -111,7 +146,16 @@ const SelectBooksForContest = () => {
       ListEmptyComponent={loading ? <View style={styles.empty}><CardSkeleton width={CARD_WIDTH} height={255} /><ActivityIndicator color={themeColors.primary} /></View> : <View style={styles.empty}><Ionicons name={error ? 'alert-circle-outline' : 'library-outline'} size={42} color={themeColors.primary} /><Text style={styles.emptyTitle}>{error ? 'Unable to load content' : 'No eligible books found'}</Text><Text style={styles.emptyText}>{error ? 'Please try again in a moment.' : 'Published books you own will appear here.'}</Text></View>}
       ListFooterComponent={<View><Text style={styles.sectionTitle}>Synopses</Text><View style={{ marginBottom: 12 }} accessible={false}><PrimaryButton title="Create Synopsis" variant="outline" marginTop={0} onPress={() => navigation.navigate('AddSynopsis')} /></View>{eligibleSynopses.length ? eligibleSynopses.map(item => { const selected = isSelected(item, 'synopsis'); const image = getImage(item); return <View key={String(item.id)} style={[styles.synopsisRow, selected && styles.selectedBook]}><FastImage source={image ? { uri: image } : require('../../assets/images/book-1.png')} style={styles.synopsisImage} resizeMode={FastImage.resizeMode.cover} /><View style={styles.synopsisCopy}><Text style={styles.synopsisTitle} numberOfLines={2}>{item.title}</Text><Text style={styles.synopsisText} numberOfLines={4}>{stripHtml(item.story || item.synopsis) || 'No synopsis text available.'}</Text></View><TouchableOpacity style={[styles.check, selected && styles.checkActive]} onPress={() => toggleItem(item, 'synopsis')}><Ionicons name={selected ? 'checkmark' : 'add'} size={18} color={selected ? '#09090d' : '#fff'} /></TouchableOpacity></View>; }) : <Text style={styles.emptyText}>{loading ? 'Loading synopses…' : error ? 'Unable to load synopses. Please try again in a moment.' : 'No eligible synopses found. Published synopses you own will appear here.'}</Text>}</View>}
     />
-    <View style={styles.footer}><PrimaryButton title={`Submit ${selectedItems.length ? `${selectedItems.length} Item${selectedItems.length > 1 ? 's' : ''}` : 'Items'}`} onPress={() => submitItems()} disabled={!selectedItems.length} marginTop={0} /></View>
+    <View style={styles.footer}><PrimaryButton title={`Submit ${selectedItems.length ? `${selectedItems.length} Item${selectedItems.length > 1 ? 's' : ''}` : 'Items'}`} onPress={() => setConfirmVisible(true)} disabled={!selectedItems.length || submitting} marginTop={0} /></View>
+    <ContestSubmitConfirmModal
+      visible={confirmVisible}
+      contestTitle={contest.title || 'Book Contest'}
+      isSingleLimit={contest?.submission_limit_type === 'single'}
+      loading={submitting}
+      summaryItems={confirmSummaryItems}
+      onClose={() => setConfirmVisible(false)}
+      onConfirm={submitItems}
+    />
   </SafeAreaView>;
 };
 

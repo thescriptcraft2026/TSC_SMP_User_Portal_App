@@ -444,8 +444,8 @@ const AddVisionX = () => {
             rules={{
               required: 'Description is required',
               minLength: {
-                value: 250,
-                message: 'Minimum 250 characters required',
+                value: 20,
+                message: 'Minimum 20 characters required',
               },
             }}
             render={({ field: { value, onChange } }) => (
@@ -457,7 +457,7 @@ const AddVisionX = () => {
                 height={120}
                 error={errors.description?.message as string | undefined}
                 showBottomText
-                bottomText='Minimum 250 characters is required'
+                bottomText='Minimum 20 characters is required'
                 bottomTextStyle={{
                   marginTop: 5
                 }}

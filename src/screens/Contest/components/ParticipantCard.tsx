@@ -2,17 +2,14 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useColorScheme,
   View,
 } from 'react-native';
 import { themeColors } from '../../../theme/colors';
-import FastImage from 'react-native-fast-image';
 import Eye from '../../../assets/SVG/Eye';
 import Star from '../../../assets/SVG/Star';
 import { Fonts } from '../../../constants/Fonts';
 import Avatar from '../../../components/Avatar/Avatar';
 import { formatCount } from '../../../utils/date';
-import Thumb from '../../../assets/SVG/Thumb';
 import Like from '../../../assets/SVG/Like';
 
 export const ParticipantCard = ({ item, index, onPress }: any) => {
@@ -21,15 +18,7 @@ export const ParticipantCard = ({ item, index, onPress }: any) => {
   const bg = isDark ? themeColors.card2 : '#F7F7F7';
   const textPrimary = isDark ? '#fff' : '#111';
   const textSecondary = isDark ? '#aaa' : '#666';
-
-  const getBadge = () => {
-    if (index === 0) return require('../../../assets/Badges/first.png');
-    if (index === 1) return require('../../../assets/Badges/second.png');
-    if (index === 2) return require('../../../assets/Badges/third.png');
-    if (index === 3) return require('../../../assets/Badges/fourth.png');
-    if (index === 4) return require('../../../assets/Badges/fifth.png');
-    return null;
-  };
+  const rank = item?.rank ?? item?.position ?? index + 1;
 
   return (
     <TouchableOpacity
@@ -38,6 +27,7 @@ export const ParticipantCard = ({ item, index, onPress }: any) => {
     >
       {/* LEFT */}
       <View style={styles.left}>
+        <Text style={styles.rankText}>#{rank}</Text>
         <Avatar
           uri={item?.user?.profile_photo_path}
           name={item?.user?.name}
@@ -83,10 +73,6 @@ export const ParticipantCard = ({ item, index, onPress }: any) => {
             {item?.title}
           </Text>
         </View>
-        {/* RIGHT */}
-        <View style={styles.right}>
-          {getBadge() && <FastImage source={getBadge()} style={styles.badge} />}
-        </View>
       </View>
 
     </TouchableOpacity>
@@ -110,7 +96,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     minWidth: 0,
-    marginRight: 8,
+  },
+
+  rankText: {
+    minWidth: 40,
+    fontSize: 15,
+    fontFamily: Fonts.Bold,
+    color: themeColors.primary,
   },
 
   statsRow: {
@@ -132,10 +124,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  right: {
-    alignItems: 'center',
-  },
-
   ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -145,10 +133,5 @@ const styles = StyleSheet.create({
   rating: {
     fontSize: 10,
     fontFamily: Fonts.Bold,
-  },
-
-  badge: {
-    width: 24,
-    height: 34,
   },
 });

@@ -1,5 +1,6 @@
 import {
   Dimensions,
+  FlatList,
   Image,
   Platform,
   ScrollView,
@@ -11,7 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   useFocusEffect,
   useNavigation,
@@ -97,6 +98,7 @@ const ContestDetails = () => {
 
   const user = useSelector((state: any) => state.auth?.user);
   const [hasBookSubmission, setHasBookSubmission] = useState(false);
+  const [timeTick, setTimeTick] = useState(0);
 
   const isParticipated = contestStatusData?.isParticipated ?? false;
   const isWishlisted = contestStatusData?.isWishlisted ?? false;
@@ -175,18 +177,33 @@ const ContestDetails = () => {
     navigation.navigate('ParticipateNow', { contest_id: selectedContest });
   };
 
-  const contestStatus = useMemo(() => {
-    return getContestStatus(
-      selectedContest?.start_date,
-      selectedContest?.end_date,
-    );
-  }, [selectedContest?.start_date, selectedContest?.end_date]);
+  const contestStatus = getContestStatus(
+    selectedContest?.start_date,
+    selectedContest?.end_date,
+  );
 
   const hasStarted = hasContestStarted(selectedContest?.start_date);
 
   const isExpired = hasContestExpired(selectedContest?.end_date);
 
   const isUpcoming = !hasStarted;
+
+  useEffect(() => {
+    const parseTarget = (dateStr?: string) =>
+      dateStr ? new Date(dateStr.replace('Z', '')).getTime() : NaN;
+    const now = Date.now();
+    const upcomingTransitions = [
+      parseTarget(selectedContest?.start_date),
+      parseTarget(selectedContest?.end_date),
+    ].filter(ts => Number.isFinite(ts) && ts > now);
+
+    if (!upcomingTransitions.length) return;
+
+    const msUntilNext = Math.min(...upcomingTransitions) - now;
+    const delay = Math.min(msUntilNext + 250, 2147483647);
+    const timer = setTimeout(() => setTimeTick(prev => prev + 1), delay);
+    return () => clearTimeout(timer);
+  }, [selectedContest?.start_date, selectedContest?.end_date, timeTick]);
 
   useFocusEffect(
     useCallback(() => {
@@ -241,10 +258,20 @@ const ContestDetails = () => {
     }, [contestId]),
   );
 
-  const participantsData = selectedContest?.top_five_submissions || [];
-  const extraCount = participantsData.length - 3;
+  const leaderboardData = useMemo(
+    () => (selectedContest?.top_five_submissions || []).slice(0, 150),
+    [selectedContest?.top_five_submissions],
+  );
 
   const handleViewSubmissions = async () => {
+    if (isUpcoming) {
+      show({
+        type: 'error',
+        title: 'Submissions will be available once the contest starts.',
+      });
+      return;
+    }
+
     const contestTypeValues = [
       selectedContest?.contest_type,
       selectedContest?.contestType,
@@ -266,6 +293,7 @@ const ContestDetails = () => {
         id: effectiveContestId,
         contest: selectedContest,
         contestTitle: selectedContest?.title,
+        startDate: selectedContest?.start_date,
       });
       return;
     }
@@ -277,6 +305,7 @@ const ContestDetails = () => {
       navigation.navigate('ViewAllSubmissions', {
         participants: res?.data || res || [],
         contestId: selectedContest?.id,
+        startDate: selectedContest?.start_date,
       });
     } catch (err) {
       console.log('Participants fetch error', err);
@@ -356,7 +385,8 @@ const ContestDetails = () => {
   const others = winners.filter(item => Number(item?.winning_position) > 3);
 
   const showViewSubmissions =
-    selectedContest?.publish_winners || contestStatus === 'completed';
+    !isUpcoming &&
+    (selectedContest?.publish_winners || contestStatus === 'completed');
 
   if (loading) {
     return <ContestDetailsSkeleton />;
@@ -604,29 +634,28 @@ const ContestDetails = () => {
                   title={
                     isExpired
                       ? 'Contest Ended'
-                      : isUpcoming
-                      ? 'Contest Not Started'
                       : contestStatusLoading
                       ? 'Checking Participation'
                       : blockParticipation
-                      ? 'Already Participated'
-                      : isParticipated && !isSingleLimit
-                      ? 'Participate'
+                      ? isUpcoming
+                        ? 'Already Enrolled'
+                        : 'Already Participated'
+                      : isUpcoming
+                      ? 'Enroll'
                       : 'Participate'
                   }
                   onPress={handleParticipate}
                   disabled={
                     isExpired ||
-                    isUpcoming ||
                     contestStatusLoading ||
                     blockParticipation
                   }
                   marginTop={10}
                   style={{
                     opacity:
+                      isExpired ||
                       blockParticipation ||
-                      contestStatusLoading ||
-                      contestStatus === 'upcoming'
+                      contestStatusLoading
                         ? 0.7
                         : 1,
                   }}
@@ -851,13 +880,10 @@ const ContestDetails = () => {
                   />
                 </View>
               )
-            : selectedContest?.top_five_submissions?.length > 0 && (
+            : !isUpcoming &&
+              leaderboardData.length > 0 && (
                 <View style={[styles.section]}>
                   <View style={styles.headerWrapper}>
-                    <FastImage
-                      source={require('../../assets/images/trophy.2c38b3d7.png')}
-                      style={styles.badgeTwo}
-                    />
                     <Text
                       style={[
                         styles.sectionTitle,
@@ -866,18 +892,21 @@ const ContestDetails = () => {
                         },
                       ]}
                     >
-                      Top 5 Participants
+                      Top 150 Leaderboard
                     </Text>
-                    <FastImage
-                      source={require('../../assets/images/trophy.2c38b3d7.png')}
-                      style={styles.badgeTwo}
-                    />
                   </View>
 
-                  {selectedContest?.top_five_submissions.map(
-                    (item: any, index: number) => (
+                  <FlatList
+                    data={leaderboardData}
+                    scrollEnabled={false}
+                    initialNumToRender={20}
+                    maxToRenderPerBatch={20}
+                    windowSize={5}
+                    keyExtractor={(item: any, index: number) =>
+                      `${item?.id ?? index}-${index}`
+                    }
+                    renderItem={({ item, index }: any) => (
                       <ParticipantCard
-                        key={item.id}
                         item={item}
                         index={index}
                         onPress={() =>
@@ -886,8 +915,8 @@ const ContestDetails = () => {
                           })
                         }
                       />
-                    ),
-                  )}
+                    )}
+                  />
                 </View>
               )}
         </View>
@@ -906,9 +935,9 @@ const ContestDetails = () => {
           <PrimaryButton
             title="View Submissions"
             onPress={handleViewSubmissions}
-            style={{ flex: 1 }}
+            style={{ flex: 1, opacity: isUpcoming ? 0.5 : 1 }}
             variant="outline"
-            disabled={contestStatus === 'upcoming'}
+            disabled={isUpcoming}
           />
         </View>
       )}

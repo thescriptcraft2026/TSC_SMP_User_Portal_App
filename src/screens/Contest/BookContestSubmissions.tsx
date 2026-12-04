@@ -18,6 +18,8 @@ import { Fonts } from '../../constants/Fonts';
 import api from '../../../Instance/Instance';
 import { useToast } from '../../components/Toast/ToastProvider';
 import CreatorInlineActions from '../../components/CreatorInlineActions';
+import { useSelector } from 'react-redux';
+import { hasContestStarted } from '../../utils/contest';
 
 const BookContestSubmissions = () => {
   const navigation = useNavigation<any>();
@@ -27,11 +29,21 @@ const BookContestSubmissions = () => {
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [remoteBooks, setRemoteBooks] = useState<any[] | null>(null);
   const { show } = useToast();
+  const { selectedContest } = useSelector((state: any) => state.contest);
   const contestId = route.params?.contestId || route.params?.id || route.params?.contest?.id;
   const contestTitle = route.params?.contestTitle || 'Book Contest';
+  const startDate =
+    route.params?.startDate ||
+    route.params?.contest?.start_date ||
+    (String(selectedContest?.id) === String(contestId) ? selectedContest?.start_date : undefined);
+  const isContestUpcoming = startDate ? !hasContestStarted(startDate) : false;
 
   useFocusEffect(React.useCallback(() => {
     let active = true;
+    if (isContestUpcoming) {
+      setRemoteBooks([]);
+      return () => { active = false; };
+    }
     setRemoteBooks(null);
     const load = async () => {
       try {
@@ -49,14 +61,15 @@ const BookContestSubmissions = () => {
     };
     load();
     return () => { active = false; };
-  }, [contestId]));
+  }, [contestId, isContestUpcoming]));
   const submissions = useMemo(() => {
+    if (isContestUpcoming) return [];
     const selectedBooks = route.params?.selectedBooks || [];
     const selectedSynopses = route.params?.selectedSynopses || [];
     const fallback = [...selectedBooks.map((item: any) => ({ ...item, content_type: 'book' })), ...selectedSynopses.map((item: any) => ({ ...item, content_type: 'synopsis' }))];
     const source = remoteBooks && remoteBooks.length ? remoteBooks : fallback;
     return source.filter((book: any) => String(book.title || '').toLowerCase().includes(search.toLowerCase()));
-  }, [route.params?.selectedBooks, route.params?.selectedSynopses, remoteBooks, search]);
+  }, [route.params?.selectedBooks, route.params?.selectedSynopses, remoteBooks, search, isContestUpcoming]);
 
   React.useEffect(() => {
     if (!submissions.length) return;
@@ -159,7 +172,16 @@ const BookContestSubmissions = () => {
             </View>
           );
         }}
-        ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>No submissions found</Text><Text style={styles.emptyText}>Try another search.</Text></View>}
+        ListEmptyComponent={
+          isContestUpcoming ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>Submissions Locked</Text>
+              <Text style={styles.emptyText}>Submissions will be visible once the contest starts.</Text>
+            </View>
+          ) : (
+            <View style={styles.empty}><Text style={styles.emptyTitle}>No submissions found</Text><Text style={styles.emptyText}>Try another search.</Text></View>
+          )
+        }
       />
     </SafeAreaView>
   );

@@ -21,12 +21,13 @@ import {
 import { ActivityIndicator } from 'react-native-paper';
 import AppLoader from '../../components/Loader/AppLoader';
 import { Fonts } from '../../constants/Fonts';
+import { hasContestStarted } from '../../utils/contest';
 
 const ViewAllSubmissions = () => {
   const navigation = useNavigation<any>();
   const dispatch = useDispatch<any>();
   const route = useRoute<any>();
-  const { contestId } = route.params || {};
+  const { contestId, startDate: paramStartDate } = route.params || {};
   const isDark = true;
   const [refreshing, setRefreshing] = useState(false);
   const [bookmarkedItems, setBookmarkedItems] = useState<string[]>([]);
@@ -44,12 +45,24 @@ const ViewAllSubmissions = () => {
     participantsLoading,
     participantsPage,
     participantsHasMore,
+    selectedContest,
   } = useSelector((state: any) => state.contest);
+
+  const effectiveStartDate =
+    paramStartDate ||
+    route.params?.contest?.start_date ||
+    (String(selectedContest?.id) === String(contestId)
+      ? selectedContest?.start_date
+      : undefined);
+
+  const isContestUpcoming = effectiveStartDate
+    ? !hasContestStarted(effectiveStartDate)
+    : false;
 
   /* ---------------- INITIAL FETCH ---------------- */
 
   useEffect(() => {
-    if (!contestId) return;
+    if (!contestId || isContestUpcoming) return;
 
     dispatch(resetParticipants());
 
@@ -59,7 +72,7 @@ const ViewAllSubmissions = () => {
         page: 1,
       }),
     );
-  }, [contestId]);
+  }, [contestId, isContestUpcoming]);
 
   /* ---------------- LOAD MORE ---------------- */
 
@@ -126,8 +139,9 @@ const ViewAllSubmissions = () => {
   /* ---------------- DATA ---------------- */
 
   const submissions = useMemo(() => {
+    if (isContestUpcoming) return [];
     return participants || [];
-  }, [participants]);
+  }, [participants, isContestUpcoming]);
 
   /* ---------------- RENDER ITEM ---------------- */
 
@@ -195,6 +209,18 @@ const ViewAllSubmissions = () => {
 
   const renderEmpty = () => {
     if (participantsLoading) return null;
+
+    if (isContestUpcoming) {
+      return (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyTitle}>Submissions Locked</Text>
+
+          <Text style={styles.emptySubtitle}>
+            Submissions will be visible once the contest starts.
+          </Text>
+        </View>
+      );
+    }
 
     return (
       <View style={styles.emptyContainer}>

@@ -5,7 +5,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -22,6 +22,9 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view
 import { useDispatch, useSelector } from 'react-redux';
 import { participateContest } from '../../redux/slices/contestSlice';
 import { useToast } from '../../components/Toast/ToastProvider';
+import ContestSubmitConfirmModal, {
+  SubmissionSummaryItem,
+} from './components/ContestSubmitConfirmModal';
 import {
   RichEditor,
   RichToolbar,
@@ -64,6 +67,9 @@ const ParticipateNow = () => {
   const toolbarBorder = isDark ? '#3a3a3c' : '#e0e0e0';
 
   const { participateLoading } = useSelector((state: any) => state.contest);
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const [pendingData, setPendingData] = useState<any>(null);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
 
   const {
     control,
@@ -117,40 +123,96 @@ const ParticipateNow = () => {
     });
   };
 
-  const onSubmit = async (data: any) => {
-    try {
-      const trimmedTitle = data.title?.trim();
-      const trimmedStory = data.story?.trim();
-      const trimmedLink = data.link?.trim() || '';
-      const normalizedLink = trimmedLink
-        ? trimmedLink.startsWith('http://') || trimmedLink.startsWith('https://')
-          ? trimmedLink
-          : `https://${trimmedLink}`
-        : '';
+  const normalizeSubmissionPayload = (data: any) => {
+    const trimmedTitle = data.title?.trim() || '';
+    const trimmedStory = data.story?.trim() || '';
+    const trimmedLink = data.link?.trim() || '';
+    const normalizedLink = trimmedLink
+      ? trimmedLink.startsWith('http://') || trimmedLink.startsWith('https://')
+        ? trimmedLink
+        : `https://${trimmedLink}`
+      : '';
 
-      let detectedPlatform = data.platform || 'all';
-      const lowerUrl = normalizedLink.toLowerCase();
-      if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be')) {
-        detectedPlatform = 'youtube';
-      } else if (lowerUrl.includes('instagram.com')) {
-        detectedPlatform = 'instagram';
-      }
+    let detectedPlatform = data.platform || 'all';
+    const lowerUrl = normalizedLink.toLowerCase();
+    if (lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be')) {
+      detectedPlatform = 'youtube';
+    } else if (lowerUrl.includes('instagram.com')) {
+      detectedPlatform = 'instagram';
+    }
+
+    return {
+      ...data,
+      trimmedTitle,
+      trimmedStory,
+      normalizedLink,
+      detectedPlatform,
+    };
+  };
+
+  const handleOpenConfirm = (data: any) => {
+    if (participateLoading || hasSubmitted) return;
+    setPendingData(normalizeSubmissionPayload(data));
+    setConfirmVisible(true);
+  };
+
+  const confirmSummaryItems = useMemo<SubmissionSummaryItem[]>(() => {
+    if (!pendingData) return [];
+    const items: SubmissionSummaryItem[] = [];
+    if (pendingData.trimmedTitle) {
+      items.push({ label: 'Entry Title', value: pendingData.trimmedTitle, numberOfLines: 2 });
+    }
+    if (pendingData.trimmedStory) {
+      items.push({ label: 'Description', value: pendingData.trimmedStory, numberOfLines: 3 });
+    }
+    if (pendingData.normalizedLink) {
+      items.push({ label: 'Video / Entry Link', value: pendingData.normalizedLink, numberOfLines: 2 });
+      items.push({
+        label: 'Detected Platform',
+        value:
+          pendingData.detectedPlatform === 'all'
+            ? 'Web / All'
+            : pendingData.detectedPlatform.charAt(0).toUpperCase() +
+              pendingData.detectedPlatform.slice(1),
+        numberOfLines: 1,
+      });
+    }
+    if (pendingData.contest_story) {
+      items.push({ label: 'Story Length', value: `${wordCount} words`, numberOfLines: 1 });
+    }
+    return items;
+  }, [pendingData, wordCount]);
+
+  const confirmPreviewUri =
+    pendingData?.submissionMedia?.[0]?.uri ||
+    pendingData?.image?.[0]?.uri ||
+    undefined;
+
+  const onSubmit = async () => {
+    if (!pendingData || participateLoading || hasSubmitted) return;
+    try {
+      const {
+        trimmedTitle,
+        trimmedStory,
+        normalizedLink,
+        detectedPlatform,
+      } = pendingData;
 
       const formData = new FormData();
       formData.append('title', trimmedTitle);
       formData.append('story', trimmedStory);
-      if (data.contest_story) {
-        formData.append('contest_story', data.contest_story);
+      if (pendingData.contest_story) {
+        formData.append('contest_story', pendingData.contest_story);
       }
       if (normalizedLink) {
         formData.append('link', normalizedLink);
       }
       formData.append('platform', detectedPlatform);
-      formData.append('status', data.status || 'publish');
+      formData.append('status', pendingData.status || 'publish');
 
       if (contest_id?.submission_type === 'image') {
-        if (data.submissionMedia?.length > 0) {
-          const file = data.submissionMedia[0];
+        if (pendingData.submissionMedia?.length > 0) {
+          const file = pendingData.submissionMedia[0];
 
           formData.append('submissionMedia', {
             uri: file.uri,
@@ -160,11 +222,11 @@ const ParticipateNow = () => {
         }
       }
 
-      if (data.image?.length > 0) {
+      if (pendingData.image?.length > 0) {
         formData.append('image', {
-          uri: data.image[0].uri,
-          type: data.image[0].type || 'image/jpeg',
-          name: data.image[0].fileName || 'image.jpg',
+          uri: pendingData.image[0].uri,
+          type: pendingData.image[0].type || 'image/jpeg',
+          name: pendingData.image[0].fileName || 'image.jpg',
         });
       }
 
@@ -178,6 +240,8 @@ const ParticipateNow = () => {
       ).unwrap();
 
       console.log('Submit success', res);
+      setHasSubmitted(true);
+      setConfirmVisible(false);
       show({
         type: 'success',
         title: res?.message || res?.data?.message || res?.payload?.message || 'Entry submitted successfully!',
@@ -187,13 +251,15 @@ const ParticipateNow = () => {
         res?.data?.id || res?.data?.participant?.id || res?.id;
       const entryTitle = res?.data?.title || trimmedTitle;
 
-      navigation.navigate('SuccessScreen', {
+      navigation.replace('SuccessScreen', {
         contestId: contest_id?.id,
         participantId,
         title: entryTitle,
+        startDate: contest_id?.start_date,
       });
     } catch (error: any) {
       console.log('Submit error', error);
+      setConfirmVisible(false);
       const errMsg =
         typeof error === 'string'
           ? error
@@ -598,13 +664,24 @@ const ParticipateNow = () => {
 
         {/* SUBMIT */}
         <PrimaryButton
-          title="Enter Contest"
-          onPress={handleSubmit(onSubmit, onInvalid)}
+          title={hasSubmitted ? 'Submitted' : 'Enter Contest'}
+          onPress={handleSubmit(handleOpenConfirm, onInvalid)}
           style={styles.button}
           loading={participateLoading}
-          disabled={participateLoading}
+          disabled={participateLoading || hasSubmitted}
         />
       </KeyboardAwareScrollView>
+
+      <ContestSubmitConfirmModal
+        visible={confirmVisible}
+        contestTitle={contest_id?.title}
+        isSingleLimit={contest_id?.submission_limit_type === 'single'}
+        loading={participateLoading}
+        summaryItems={confirmSummaryItems}
+        previewImageUri={confirmPreviewUri}
+        onClose={() => setConfirmVisible(false)}
+        onConfirm={onSubmit}
+      />
     </SafeAreaView>
   );
 };
