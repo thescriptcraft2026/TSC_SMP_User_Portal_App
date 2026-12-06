@@ -602,6 +602,11 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
+    setUser: (state, action) => {
+      const user = action.payload?.data ?? action.payload ?? null;
+      state.user = user;
+      state.bio = user?.bio || '';
+    },
     clearAuth: state => {
       state.user = null;
       state.token = null;
@@ -893,5 +898,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearAuth } = authSlice.actions;
+export const { setUser, clearAuth } = authSlice.actions;
 export default authSlice.reducer;

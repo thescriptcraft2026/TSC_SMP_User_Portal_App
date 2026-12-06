@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Platform,
@@ -6,6 +6,7 @@ import {
   useColorScheme,
   PermissionsAndroid,
   Linking,
+  AppState,
 } from 'react-native';
 import Navigator from './Navigator';
 import { Provider as PaperProvider } from 'react-native-paper';
@@ -29,7 +30,7 @@ import { configureGoogleSignIn } from './src/services/googleAuthService';
 
 import UpdateModal from './src/components/Modals/UpdateModal';
 import { checkAppUpdate, redirectToStore } from './src/services/updateService';
-import { useState } from 'react';
+import { ensureValidSession } from './Instance/Instance';
 
 const AppWrapper = () => {
   const userId = useSelector((state: any) => state.auth?.user?.id);
@@ -179,6 +180,27 @@ const AppWrapper = () => {
     };
 
     trackAppOpen();
+  }, []);
+
+  const appStateRef = useRef(AppState.currentState);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', nextState => {
+      const wasInBackground =
+        appStateRef.current === 'background' ||
+        appStateRef.current === 'inactive';
+      appStateRef.current = nextState;
+
+      if (wasInBackground && nextState === 'active') {
+        ensureValidSession().catch(err => {
+          console.log('Foreground session check error:', err);
+        });
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
   }, []);
 
   return (
