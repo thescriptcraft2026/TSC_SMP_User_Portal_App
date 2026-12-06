@@ -42,6 +42,7 @@ import Google from '../../assets/SVG/Google';
 import AppleLogo from '../../assets/SVG/AppleLogo';
 import {
   signInWithGoogle,
+  signOutGoogle,
   statusCodes,
 } from '../../services/googleAuthService';
 import { signInWithApple } from '../../services/appleAuthService';
@@ -301,11 +302,12 @@ const Login = ({ navigation, route }: any) => {
     phone: string,
     countryCode: string,
   ) => {
+    const normalizedPhone = phone.replace(/\D/g, '');
+    const normalizedCountryCode = `+${countryCode.replace(/\D/g, '')}`;
     await dispatch(
       updateProfile({
-        phone,
-        country_code: countryCode,
-        country: countryCode,
+        phone: normalizedPhone,
+        country_code: normalizedCountryCode,
       }),
     ).unwrap();
   };
@@ -323,6 +325,10 @@ const Login = ({ navigation, route }: any) => {
     try {
       setGoogleLoading(true);
 
+      // Google Sign-In can reuse the previously selected account without
+      // showing the account chooser. Sign out of the provider first so a
+      // different Google email can be selected.
+      await signOutGoogle();
       const idToken = await signInWithGoogle();
       console.log('Google Sign-In returned idToken, calling backend...');
 

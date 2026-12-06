@@ -63,6 +63,12 @@ import {
 } from '../../utils/contest';
 import { getMyBookContestSubmission } from '../../services/bookApi';
 
+// Face to Fame is explicitly open to all eligible users; it must not depend
+// on a user's optional creator-role assignments.
+const OPEN_PARTICIPATION_CONTEST_IDS = new Set([
+  '2474b759-13ce-4fbd-9c82-1166df5bd697',
+]);
+
 const ContestDetails = () => {
   const navigation = useNavigation<any>();
   const isDark = true;
@@ -149,6 +155,13 @@ const ContestDetails = () => {
     // Book contests do not use role eligibility or the regular entry form.
     if (isBookContest) {
       navigation.navigate('SelectBooksForContest', { contest: selectedContest });
+      return;
+    }
+
+    // This contest is open to all users. Eligibility rules such as age and
+    // verified contact details remain enforced by the participation flow/API.
+    if (OPEN_PARTICIPATION_CONTEST_IDS.has(String(selectedContest?.id ?? contestId))) {
+      navigation.navigate('ParticipateNow', { contest_id: selectedContest });
       return;
     }
 

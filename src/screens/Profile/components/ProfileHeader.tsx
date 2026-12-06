@@ -709,8 +709,12 @@ const ProfileHeader = ({
         >
           {/* 🔹 GRID */}
           <View style={styles.infoGrid}>
-            {phone && <InfoItem icon={<Phone />} text={phone} />}
-            {email && <InfoItem icon={<Email />} text={email} />}
+            {phone && (
+              <InfoItem icon={<Phone />} text={maskPhoneNumber(phone)} />
+            )}
+            {email && (
+              <InfoItem icon={<Email />} text={maskEmailAddress(email)} />
+            )}
             {location && <InfoItem icon={<Location />} text={location} />}
             {joined && <InfoItem icon={<Calendar />} text={joined} />}
             {gender && <InfoItem icon={<Gender />} text={gender} />}
@@ -1380,6 +1384,29 @@ const InfoItem = ({ icon, text }: any) => {
       </Text>
     </View>
   );
+};
+
+const maskPhoneNumber = (phone: string) => {
+  let visibleDigits = 0;
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return phone;
+
+  return phone.replace(/\d/g, digit => {
+    visibleDigits += 1;
+    return visibleDigits > digits.length - 2 ? digit : '•';
+  });
+};
+
+const maskEmailAddress = (email: string) => {
+  const trimmedEmail = email.trim();
+  const separatorIndex = trimmedEmail.indexOf('@');
+
+  if (separatorIndex <= 0 || separatorIndex === trimmedEmail.length - 1) {
+    return email;
+  }
+
+  const domain = trimmedEmail.slice(separatorIndex + 1);
+  return `${trimmedEmail[0]}••••@${domain}`;
 };
 
 const styles = StyleSheet.create({

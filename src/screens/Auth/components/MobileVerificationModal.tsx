@@ -33,6 +33,14 @@ type Props = {
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
+const isValidPhoneInput = (phone: string, countryCode: string) => {
+  const dialDigits = countryCode.replace(/\D/g, '');
+  return (
+    /^\+[0-9]{1,4}$/.test(countryCode) &&
+    /^[0-9]{4,15}$/.test(phone) &&
+    dialDigits.length + phone.length <= 15
+  );
+};
 
 const MobileVerificationModal = ({
   visible,
@@ -86,7 +94,7 @@ const MobileVerificationModal = ({
 
   const sendOtp = async () => {
     Keyboard.dismiss();
-    if (!/^\+[0-9]{1,4}$/.test(countryCode) || !/^[0-9]{6,15}$/.test(phone)) {
+    if (!isValidPhoneInput(phone, countryCode)) {
       showError('Enter a valid mobile number');
       return;
     }
@@ -255,8 +263,7 @@ const MobileVerificationModal = ({
                         onPress={sendOtp}
                         disabled={
                           loading ||
-                          !/^\+[0-9]{1,4}$/.test(countryCode) ||
-                          !/^[0-9]{6,15}$/.test(phone)
+                          !isValidPhoneInput(phone, countryCode)
                         }
                         marginTop={16}
                         fontSize={15}
