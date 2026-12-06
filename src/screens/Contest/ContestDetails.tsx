@@ -272,7 +272,10 @@ const ContestDetails = () => {
   );
 
   const leaderboardData = useMemo(
-    () => (selectedContest?.top_five_submissions || []).slice(0, 150),
+    () =>
+      (selectedContest?.top_five_submissions || [])
+        .filter((item: any) => Number(item?.ratings_count) >= 100)
+        .slice(0, 150),
     [selectedContest?.top_five_submissions],
   );
 
@@ -893,10 +896,15 @@ const ContestDetails = () => {
                   />
                 </View>
               )
-            : !isUpcoming &&
-              leaderboardData.length > 0 && (
+            : !isUpcoming && (
                 <View style={[styles.section]}>
                   <View style={styles.headerWrapper}>
+                    <Image
+                      source={require('../../assets/images/trophy.2c38b3d7.png')}
+                      style={styles.leaderboardTrophy}
+                      accessibilityIgnoresInvertColors
+                      accessible={false}
+                    />
                     <Text
                       style={[
                         styles.sectionTitle,
@@ -907,10 +915,21 @@ const ContestDetails = () => {
                     >
                       Top 150 Leaderboard
                     </Text>
+                    <Image
+                      source={require('../../assets/images/trophy.2c38b3d7.png')}
+                      style={styles.leaderboardTrophy}
+                      accessibilityIgnoresInvertColors
+                      accessible={false}
+                    />
                   </View>
 
                   <FlatList
                     data={leaderboardData}
+                    ListEmptyComponent={
+                      <Text style={styles.leaderboardEmpty}>
+                        No reels have reached 100 votes yet.
+                      </Text>
+                    }
                     scrollEnabled={false}
                     initialNumToRender={20}
                     maxToRenderPerBatch={20}
@@ -963,6 +982,16 @@ export default ContestDetails;
 /* ---------------- STYLES ---------------- */
 
 const styles = StyleSheet.create({
+  leaderboardTrophy: {
+    width: 30,
+    height: 30,
+    resizeMode: 'contain',
+  },
+  leaderboardEmpty: {
+    color: '#aaa',
+    textAlign: 'center',
+    paddingVertical: 16,
+  },
   safeArea: { flex: 1 },
 
   scroll: {

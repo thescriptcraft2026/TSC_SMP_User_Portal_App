@@ -47,6 +47,9 @@ export const ParticipantCard = ({ item, index, onPress }: any) => {
               <Star size={12} color={themeColors.primary} />
               <Text style={[styles.rating, { color: textPrimary }]}>
                 {Number(item?.avg_rating).toFixed(1)}
+                {item?.ratings_count != null
+                  ? ` (${formatCount(item.ratings_count)})`
+                  : ''}
               </Text>
             </View>
             <View style={styles.ratingRow}>
