@@ -7,7 +7,6 @@ import {
   Alert,
   Animated,
   TouchableOpacity,
-  TextInput,
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -55,27 +54,6 @@ const RoleEditScreen = ({ navigation }: any) => {
 
   // ✅ SECONDARY
   const [selectedSecondary, setSelectedSecondary] = useState<number[]>([]);
-
-  // ✅ CUSTOM PRIMARY
-  const [customPrimaryRole, setCustomPrimaryRole] = useState('');
-
-
-  // ✅ CUSTOM SECONDARY
-  const [customSecondaryRole, setCustomSecondaryRole] = useState('');
-
-
-
-  const [showCustomPrimaryInput, setShowCustomPrimaryInput] = useState(false);
-  const [showCustomSecondaryInput, setShowCustomSecondaryInput] =
-    useState(false);
-
-  const [savedCustomPrimaryRoles, setSavedCustomPrimaryRoles] = useState<
-    string[]
-  >([]);
-
-  const [savedCustomSecondaryRoles, setSavedCustomSecondaryRoles] = useState<
-    string[]
-  >([]);
 
   // ✅ FETCH ROLES
   useEffect(() => {
@@ -125,15 +103,10 @@ const RoleEditScreen = ({ navigation }: any) => {
 
   // ✅ TOGGLE PRIMARY
   const togglePrimary = (id: number) => {
-    const customCount = savedCustomPrimaryRoles.length;
-
     if (selectedPrimary.includes(id)) {
       setSelectedPrimary(prev => prev.filter(i => i !== id));
     } else {
-      const totalCount =
-        selectedPrimary.length + savedCustomPrimaryRoles.length;
-
-      if (totalCount >= 3) {
+      if (selectedPrimary.length >= 3) {
         show({
           type: 'info',
           title: 'Maximum 3 primary roles allowed',
@@ -157,8 +130,7 @@ const RoleEditScreen = ({ navigation }: any) => {
   // ✅ SAVE
   const handleSave = async () => {
     try {
-      const totalPrimaryCount =
-        selectedPrimary.length + savedCustomPrimaryRoles.length;
+      const totalPrimaryCount = selectedPrimary.length;
 
       if (totalPrimaryCount === 0) {
         return Alert.alert('Please select at least one primary role');
@@ -167,27 +139,20 @@ const RoleEditScreen = ({ navigation }: any) => {
       if (totalPrimaryCount > 3) {
         return Alert.alert('Maximum 3 primary roles allowed');
       }
-      if (
-        selectedSecondary.length === 0 &&
-        savedCustomSecondaryRoles.length === 0
-      ) {
+      if (selectedSecondary.length === 0) {
         return Alert.alert('Select at least 1 secondary role');
       }
 
       // ✅ PRIMARY PAYLOAD
       const primaryPayload = {
         roles: selectedPrimary,
-        other_roles: savedCustomPrimaryRoles.map(role => ({
-          name: role.trim(),
-        })),
+        other_roles: [],
       };
 
       // ✅ SECONDARY PAYLOAD
       const secondaryPayload = {
         roles: selectedSecondary,
-        other_roles: savedCustomSecondaryRoles.map(role => ({
-          name: role.trim(),
-        })),
+        other_roles: [],
       };
 
       console.log('PRIMARY PAYLOAD', primaryPayload);
@@ -269,81 +234,6 @@ const RoleEditScreen = ({ navigation }: any) => {
                 />
               );
             })}
-
-          {/* CUSTOM PRIMARY CHIP */}
-          {savedCustomPrimaryRoles.map(role => (
-            <Chip
-              key={role}
-              item={{
-                label: role,
-              }}
-              selected
-              onPress={() =>
-                setSavedCustomPrimaryRoles(prev =>
-                  prev.filter(item => item !== role),
-                )
-              }
-            />
-          ))}
-          {/* INLINE CUSTOM INPUT */}
-          {showCustomPrimaryInput ? (
-            <View style={styles.customRoleRow}>
-              <TextInput
-                placeholder="Add custom role"
-                placeholderTextColor="#777"
-                value={customPrimaryRole}
-                onChangeText={setCustomPrimaryRole}
-                style={styles.customRoleInput}
-                autoFocus
-              />
-
-              <TouchableOpacity
-                style={styles.addBtn}
-                onPress={() => {
-                  const trimmed = customPrimaryRole.trim();
-
-                  if (!trimmed) return;
-
-                  const alreadyExists = savedCustomPrimaryRoles.some(
-                    role => role.toLowerCase() === trimmed.toLowerCase(),
-                  );
-
-                  if (alreadyExists) {
-                    show({
-                      type: 'info',
-                      title: 'Role already added',
-                    });
-                    return;
-                  }
-
-                  const total = selectedPrimary.length + savedCustomPrimaryRoles.length;
-
-                  if (total >= 3) {
-                    show({
-                      type: 'info',
-                      title: 'Maximum 3 primary roles allowed',
-                    });
-                    return;
-                  }
-
-                  setSavedCustomPrimaryRoles(prev => [...prev, trimmed]);
-
-                  setCustomPrimaryRole('');
-                  setShowCustomPrimaryInput(false);
-                }}
-              >
-                <Text style={styles.addBtnText}>Add</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.addCustomChip}
-              onPress={() => setShowCustomPrimaryInput(true)}
-            >
-              <Text style={styles.addCustomChipText}>+ Add custom role</Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* SECONDARY */}
@@ -380,72 +270,6 @@ const RoleEditScreen = ({ navigation }: any) => {
                 />
               );
             })}
-
-          {/* CUSTOM SECONDARY CHIP */}
-          {savedCustomSecondaryRoles.map(role => (
-            <Chip
-              key={role}
-              item={{
-                label: role,
-              }}
-              selected
-              onPress={() =>
-                setSavedCustomSecondaryRoles(prev =>
-                  prev.filter(item => item !== role),
-                )
-              }
-            />
-          ))}
-
-          {/* INLINE CUSTOM INPUT */}
-          {showCustomSecondaryInput ? (
-            <View style={styles.customRoleRow}>
-              <TextInput
-                placeholder="Add custom role"
-                placeholderTextColor="#777"
-                value={customSecondaryRole}
-                onChangeText={setCustomSecondaryRole}
-                style={styles.customRoleInput}
-                autoFocus
-              />
-
-              <TouchableOpacity
-                style={styles.addBtn}
-                onPress={() => {
-                  const trimmed = customSecondaryRole.trim();
-
-                  if (!trimmed) return;
-
-                  const alreadyExists = savedCustomSecondaryRoles.some(
-                    role => role.toLowerCase() === trimmed.toLowerCase(),
-                  );
-
-                  if (alreadyExists) {
-                    show({
-                      type: 'info',
-                      title: 'Role already added',
-                    });
-                    return;
-                  }
-
-                  setSavedCustomSecondaryRoles(prev => [...prev, trimmed]);
-
-                  setCustomSecondaryRole('');
-                  setShowCustomSecondaryInput(false);
-                }}
-              >
-                <Text style={styles.addBtnText}>Add</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.addCustomChip}
-              onPress={() => setShowCustomSecondaryInput(true)}
-            >
-              <Text style={styles.addCustomChipText}>+ Add custom role</Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         <PrimaryButton
@@ -625,59 +449,5 @@ const styles = StyleSheet.create({
     width: 80,
     height: '100%',
     position: 'absolute',
-  },
-
-  customRoleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 10,
-    width: '100%',
-  },
-
-  customRoleInput: {
-    flex: 1,
-    height: 40,
-    borderRadius: 24,
-    backgroundColor: '#1A1A1A',
-    borderWidth: 1,
-    borderColor: '#333',
-    paddingHorizontal: 18,
-    color: '#fff',
-    fontFamily: Fonts.Medium,
-  },
-
-  addBtn: {
-    height: 40,
-    paddingHorizontal: 22,
-    borderRadius: 24,
-    backgroundColor: themeColors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  addBtnText: {
-    color: '#000',
-    fontFamily: Fonts.Bold,
-    fontSize: 15,
-  },
-
-  addCustomChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 3,
-    paddingHorizontal: 16,
-    borderRadius: 22,
-    backgroundColor: themeColors.card,
-    borderWidth: 1,
-    borderColor: '#2A2A2A',
-    // marginTop: 4,
-  },
-
-  addCustomChipText: {
-    color: themeColors.white,
-    fontSize: 14,
-    fontFamily: Fonts.Medium,
   },
 });

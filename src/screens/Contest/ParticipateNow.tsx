@@ -414,9 +414,9 @@ const ParticipateNow = () => {
                   }
 
                   const youtubeRegex =
-                    /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|shorts\/|live\/)|youtu\.be\/)[A-Za-z0-9_-]+/i;
+                    /^(https?:\/\/)?(?:www\.|m\.)?(?:youtube(?:-nocookie)?\.com\/(?:watch\?[^\s]*\bv=|shorts\/|live\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]+/i;
                   const instagramRegex =
-                    /^(https?:\/\/)?(www\.)?instagram\.com\/(reel|p|tv|stories)\/[A-Za-z0-9_-]+/i;
+                    /^(https?:\/\/)?(?:www\.|m\.)?instagram\.com\/(?:(?:[^/?#]+\/)?(?:reel|reels|p|tv|stories)|share(?:\/(?:reel|reels|p|tv))?)\/[A-Za-z0-9_-]+/i;
                   const generalUrlRegex =
                     /^(https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/[^\s]*)?$/i;
 
