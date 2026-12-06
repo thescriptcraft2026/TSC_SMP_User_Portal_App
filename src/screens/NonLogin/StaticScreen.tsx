@@ -42,10 +42,15 @@ import CommunitySection from './components/CommunitySection';
 import HeroBanner from './components/HearoBanner';
 import ContactSection from './components/ContactSection';
 import Collaborate from './components/Collaborate';
+import { getAllContestApi } from '../../services/contestApi';
+import { getContestStatus } from '../../utils/contest';
 
 const HEADER_HEIGHT = Platform.OS === 'ios' ? 50 : 100;
 // Temporary isolation test; restore full Home by setting this to false.
 const HERO_ONLY_TEST = false;
+const isOngoingContestRow = (row: any) =>
+  row?.row_type === 'banners' &&
+  /^ongoing contests?$/i.test((row?.title || '').trim());
 
 const StaticScreen = () => {
   const navigation = useNavigation<any>();
@@ -55,6 +60,7 @@ const StaticScreen = () => {
   const pagerScroll = useRef(new Animated.Value(0)).current;
   const dispatch = useDispatch<any>();
   const [refreshing, setRefreshing] = useState(false);
+  const [ongoingContests, setOngoingContests] = useState<CoverflowItem[]>([]);
 
 
   const { rows, loading } = useSelector((state: any) => state.banners);
@@ -69,7 +75,33 @@ const StaticScreen = () => {
 
   useEffect(() => {
     dispatch(fetchBanners());
+    loadOngoingContests();
   }, []);
+
+  const loadOngoingContests = async () => {
+    try {
+      const contests: any[] = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const response = await getAllContestApi(page, 'ongoing');
+        if (!Array.isArray(response?.data)) throw new Error('Invalid contest response');
+        contests.push(...response.data);
+        totalPages = Number(response?.pagination?.total_pages) || 1;
+        page += 1;
+      } while (page <= totalPages);
+      setOngoingContests(contests
+        .filter(contest => contest?.id && contest?.image &&
+          getContestStatus(contest.start_date, contest.end_date) === 'ongoing')
+        .map(contest => ({
+          id: contest.id,
+          poster: contest.image,
+          link: `contests/${contest.id}`,
+        })));
+    } catch (error) {
+      console.log('Failed to load ongoing contests:', error);
+    }
+  };
 
   if (loading && !HERO_ONLY_TEST) {
     return <AppLoader visible={true} />;
@@ -80,7 +112,7 @@ const StaticScreen = () => {
   const onRefresh = async () => {
     try {
       setRefreshing(true);
-      await dispatch(fetchBanners());
+      await Promise.all([dispatch(fetchBanners()), loadOngoingContests()]);
     } finally {
       setRefreshing(false);
     }
@@ -200,11 +232,20 @@ const StaticScreen = () => {
           }
         }} />
 
+        {!rows?.some(isOngoingContestRow) && ongoingContests.length > 0 && (
+          <View style={styles.swiperContainer}>
+            <CoverflowSwiper title="Ongoing Contests" data={ongoingContests}
+              showEnrollButton buttonLabel="PARTICIPATE" onBannerPress={handleUpcomingBannerPress} />
+          </View>
+        )}
         {rows?.map((row: any, index: number) => {
           // BANNERS
           if (row?.row_type === 'banners') {
             const isUpcomingContestsSection =
               (row?.title || '').trim().toLowerCase() === 'upcoming contests';
+            const isOngoingContestsSection = isOngoingContestRow(row);
+
+            if (isOngoingContestsSection && ongoingContests.length === 0) return null;
 
             const sortedBanners: CoverflowItem[] = [...(row?.images || [])]
               .sort(
@@ -218,6 +259,7 @@ const StaticScreen = () => {
               }));
 
             const bannerData: CoverflowItem[] =
+              isOngoingContestsSection ? ongoingContests :
               isUpcomingContestsSection && sortedBanners.length === 0
                 ? [
                     {
@@ -237,9 +279,10 @@ const StaticScreen = () => {
                   title={row?.title}
                   description={row?.description}
                   data={bannerData}
-                  showEnrollButton={isUpcomingContestsSection}
+                  showEnrollButton={isUpcomingContestsSection || isOngoingContestsSection}
+                  buttonLabel={isOngoingContestsSection ? 'PARTICIPATE' : 'ENROLL NOW'}
                   onBannerPress={
-                    isUpcomingContestsSection
+                    isUpcomingContestsSection || isOngoingContestsSection
                       ? handleUpcomingBannerPress
                       : undefined
                   }

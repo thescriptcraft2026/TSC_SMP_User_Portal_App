@@ -31,6 +31,7 @@ type Props = {
   autoPlayInterval?: number;
   autoPlay?: boolean;
   showEnrollButton?: boolean;
+  buttonLabel?: string;
   onBannerPress?: (item: CoverflowItem) => void;
 };
 
@@ -44,6 +45,7 @@ export default function CoverflowSwiper({
   autoPlayInterval = 3000,
   autoPlay = true,
   showEnrollButton = false,
+  buttonLabel = 'ENROLL NOW',
   onBannerPress,
 }: Props) {
   const ITEM_SIZE = cardWidth + spacing * 2;
@@ -176,7 +178,7 @@ export default function CoverflowSwiper({
               <View style={styles.enrollButtonOuter}>
                 <View style={styles.enrollButtonInner}>
                   <Ticket size={14} color="#241604" strokeWidth={2.2} />
-                  <Text style={styles.enrollButtonText}>ENROLL NOW</Text>
+                  <Text style={styles.enrollButtonText}>{buttonLabel}</Text>
                   <ChevronRight size={14} color="#241604" strokeWidth={2.75} />
                 </View>
               </View>
