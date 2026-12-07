@@ -130,7 +130,15 @@ const Login = ({ navigation, route }: any) => {
     const user = params.verificationUser || {};
     const { phone, countryCode } = extractPhoneDetails(user);
 
-    setPendingRouteName('App');
+    setPendingRouteName(
+      !user?.user_name
+        ? 'AddUserName'
+        : user?.added_primary_roles !== true || user?.added_secondary_roles !== true
+          ? 'RoleSetup'
+          : !user?.bio?.trim()
+            ? 'BioSetup'
+            : 'App',
+    );
     setPendingUserId(getUserId(user));
     setPendingPhone(phone);
     setPendingCountryCode(countryCode);
@@ -215,15 +223,26 @@ const Login = ({ navigation, route }: any) => {
   const continueAfterMobileVerification = async () => {
     setShowMobileVerification(false);
 
+    let nextRoute = pendingRouteName;
     try {
-      await dispatch(getUserThunk()).unwrap();
+      const profile = await dispatch(getUserThunk()).unwrap();
+      const user = normalizeUser(profile);
+      if (user && typeof user === 'object') {
+        nextRoute = !user.user_name?.trim()
+          ? 'AddUserName'
+          : user.added_primary_roles !== true || user.added_secondary_roles !== true
+            ? 'RoleSetup'
+            : !user.bio?.trim()
+              ? 'BioSetup'
+              : 'App';
+      }
     } catch (error) {
       console.log('GET USER AFTER MOBILE VERIFICATION FAILED =>', error);
     }
 
-    if (!pendingRouteName) return;
+    if (!nextRoute) return;
 
-    if (pendingRouteName === 'App') {
+    if (nextRoute === 'App') {
       resetRoot('App', {
         screen: 'BottomTab',
         params: { screen: 'Feed' },
@@ -247,7 +266,7 @@ const Login = ({ navigation, route }: any) => {
     navigation.dispatch(
       CommonActions.reset({
         index: 0,
-        routes: [{ name: pendingRouteName }],
+        routes: [{ name: nextRoute }],
       }),
     );
 
@@ -360,7 +379,7 @@ const Login = ({ navigation, route }: any) => {
       const hasBio = !!user?.bio?.trim();
 
       if (!isPhoneVerified(user)) {
-        requestMobileVerification('App', user);
+        routeAfterLogin(user);
         return;
       }
 
@@ -473,7 +492,7 @@ const Login = ({ navigation, route }: any) => {
       const hasBio = !!user?.bio?.trim();
 
       if (!isPhoneVerified(user)) {
-        requestMobileVerification('App', user);
+        routeAfterLogin(user);
         return;
       }
 
