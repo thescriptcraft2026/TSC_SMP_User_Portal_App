@@ -25,6 +25,7 @@ import {
   logoutUser,
 } from '../../redux/slices/authSlice';
 import LogoutModal from '../../components/Modals/LogoutModal';
+import { reset as resetRoot } from '../../../navigationRef';
 
 const AddUserName = ({ navigation, route }: any) => {
   const { show } = useToast();
@@ -106,7 +107,8 @@ const AddUserName = ({ navigation, route }: any) => {
       console.log('USERNAME SAVE RES =>', res?.data);
 
       // ✅ refresh user
-      await dispatch(getUserThunk());
+      const profile = await dispatch(getUserThunk()).unwrap();
+      const user = profile?.data?.user || profile?.user || profile?.data || profile;
 
       show({
         type: 'success',
@@ -124,7 +126,15 @@ const AddUserName = ({ navigation, route }: any) => {
         return;
       }
 
-      navigation.goBack();
+      if (user?.added_primary_roles !== true) {
+        navigation.replace('RoleSetup');
+      } else if (user?.added_secondary_roles !== true) {
+        navigation.replace('RoleSetup', { step: 3 });
+      } else if (!user?.bio?.trim()) {
+        navigation.replace('BioSetup');
+      } else {
+        resetRoot('App', { screen: 'BottomTab', params: { screen: 'Feed' } });
+      }
     } catch (error: any) {
       console.log('USERNAME UPDATE ERROR => ', error);
 

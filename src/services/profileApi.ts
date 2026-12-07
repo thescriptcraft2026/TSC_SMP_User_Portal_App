@@ -11,6 +11,21 @@ export const updateProfileApi = async (payload: any) => {
   return res.data;
 };
 
+// Phone change for a logged-in user (+91 only): OTP to the new number,
+// saved by the server only after verify.
+export const sendChangePhoneOtpApi = async (phone: string) => {
+  const res = await api.post('/settings/change-phone', { phone });
+  return res.data;
+};
+
+export const verifyChangePhoneOtpApi = async (payload: {
+  phone: string;
+  otp: string;
+}) => {
+  const res = await api.post('/settings/verify-change-phone', payload);
+  return res.data;
+};
+
 export const updateBioApi = async (data: any) => {
   const res = await api.post('/profile/bio', data);
   return res.data;

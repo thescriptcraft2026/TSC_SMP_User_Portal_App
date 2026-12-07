@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -63,6 +63,10 @@ const MobileVerificationModal = ({
   const [otpError, setOtpError] = useState('');
   const [loading, setLoading] = useState(false);
   const isIndiaMobile = countryCode === '+91';
+  // onFilled auto-submits and the Verify button can fire too; a second submit
+  // of a consumed code returns "Invalid OTP" after the first one succeeded.
+  const verifyInFlight = useRef(false);
+  const verifiedRef = useRef(false);
 
   const showError = (message: string) => {
     setOtpError(message);
@@ -80,6 +84,8 @@ const MobileVerificationModal = ({
     setVerified(false);
     setOtpError('');
     setLoading(false);
+    verifyInFlight.current = false;
+    verifiedRef.current = false;
   }, [visible, initialPhone, initialCountryCode]);
 
   useEffect(() => {
@@ -143,15 +149,20 @@ const MobileVerificationModal = ({
       return;
     }
 
+    if (verifyInFlight.current || verifiedRef.current) return;
+    verifyInFlight.current = true;
+
     try {
       setLoading(true);
       setOtpError('');
       await onVerifyOtp?.(finalCode);
+      verifiedRef.current = true;
       setVerified(true);
       onVerified?.();
     } catch (error: any) {
       showError(String(error?.message || error || 'Mobile verification failed'));
     } finally {
+      verifyInFlight.current = false;
       setLoading(false);
     }
   };

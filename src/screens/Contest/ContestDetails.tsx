@@ -274,7 +274,7 @@ const ContestDetails = () => {
   const leaderboardData = useMemo(
     () =>
       (selectedContest?.top_five_submissions || [])
-        .filter((item: any) => Number(item?.ratings_count) >= 100)
+        .filter((item: any) => Number(item?.ratings_count) > 100)
         .slice(0, 150),
     [selectedContest?.top_five_submissions],
   );
@@ -927,7 +927,7 @@ const ContestDetails = () => {
                     data={leaderboardData}
                     ListEmptyComponent={
                       <Text style={styles.leaderboardEmpty}>
-                        No reels have reached 100 votes yet.
+                        No reels have more than 100 votes yet.
                       </Text>
                     }
                     scrollEnabled={false}
