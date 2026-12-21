@@ -110,11 +110,13 @@ const SynopsesTab = ({ data = [], loadMore, isLoading = false, hasMore = true }:
               bookmarked={isBookmarked}
               onBookmark={() => handleBookmark(item?.id)}
               likes={currentLikes}
+              votes={item?.ratings_count ?? 0}
               views={item?.views}
               rating={item?.avg_rating ?? '0'}
               title={item?.title}
               createdAt={item?.createdAt}
               author={item?.user?.name}
+              creator={item?.user}
               handleLike={(reaction?: any) =>
                 handleLike(
                   item?.id,

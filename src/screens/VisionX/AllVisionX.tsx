@@ -581,6 +581,7 @@ const AllVisionX = () => {
                 creator={item?.user}
                 time={item?.createdAt}
                 likes={likeCountMap[item?.id] ?? item?.likes_count}
+                votes={item?.ratings_count ?? 0}
                 liked={likedIds.includes(item?.id)}
                 views={item?.views}
                 rating={item?.avg_rating}

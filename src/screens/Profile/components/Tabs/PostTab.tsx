@@ -391,6 +391,8 @@ const PostTab = ({ data, loadMore, refreshPosts, isLoading = false,
             return (
               <PostCard
                 id={post?.id}
+                userId={post?.user?.id || post?.added_by}
+                creator={post?.user}
                 userName={post?.user?.name}
                 user_name={post?.user?.user_name}
                 userAvatar={post?.user?.profile_photo_path}

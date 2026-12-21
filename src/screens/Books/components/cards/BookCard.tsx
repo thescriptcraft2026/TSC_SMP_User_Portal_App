@@ -17,9 +17,12 @@ import BookMark from '../../../../assets/SVG/BookMark';
 import Chat from '../../../../assets/SVG/Chat';
 import UserPlus from '../../../../assets/SVG/UserPlus';
 import CheckTwo from '../../../../assets/SVG/CheckTwo';
+import Handshake from '../../../../assets/SVG/Handshake';
+import Ionicons from '@react-native-vector-icons/ionicons';
 import Star from '../../../../assets/SVG/Star';
 import Like from '../../../../assets/SVG/Like';
 import EyeTwo from '../../../../assets/SVG/EyeTwo';
+import Vote from '../../../../assets/SVG/Vote';
 
 import {
   useEmojiReaction,
@@ -33,6 +36,8 @@ import {
 } from '../../../../utils/responsive';
 import Heart from '../../../../assets/SVG/Heart';
 
+export type BookConnectionState = 'none' | 'requested' | 'incoming' | 'accepted';
+
 type Props = {
   image: string;
   width?: number;
@@ -43,9 +48,13 @@ type Props = {
   onBookmark?: () => void;
   onMessage?: () => void;
   onFollow?: () => void;
+  onConnect?: () => void;
   isFollowing?: boolean;
+  isConnected?: boolean;
+  connectionState?: BookConnectionState;
   showCreatorActions?: boolean;
   likes?: number | any;
+  votes?: number | any;
   rating?: string;
   title?: string;
   author?: string;
@@ -73,9 +82,13 @@ const BookCard = ({
   onBookmark,
   onMessage,
   onFollow,
+  onConnect,
   isFollowing = false,
+  isConnected = false,
+  connectionState,
   showCreatorActions = false,
   likes,
+  votes = 0,
   rating,
   title,
   author,
@@ -93,6 +106,8 @@ const BookCard = ({
 
   const [imageError, setImageError] = useState(false);
   const showReactions = reactionPopupVisible;
+  const resolvedConnectionState: BookConnectionState =
+    connectionState ?? (isConnected ? 'accepted' : 'none');
 
 
   const {
@@ -157,46 +172,77 @@ const BookCard = ({
           style={styles.gradient}
         />
 
-        <View style={styles.creatorActionStack}>
-          {/* BOOKMARK */}
-          <TouchableOpacity style={styles.heart} onPress={onBookmark}>
-          {bookmarked ? (
-            <BookMark
-              width={responsiveWidth(4.5)}
-              height={responsiveWidth(4.5)}
-              color={themeColors.primary}
-              bookmarked
-            />
-          ) : (
-            <BookMark width={18} height={18} color="#fff" />
-          )}
-          </TouchableOpacity>
+        {showCreatorActions && (
+          <View style={styles.creatorActionStack}>
+            {/* 1. FOLLOW (Gold circle, black UserPlus icon) */}
+            <TouchableOpacity
+              accessibilityLabel={isFollowing ? 'Following creator' : 'Follow creator'}
+              accessibilityRole="button"
+              style={[
+                styles.creatorActionButton,
+                isFollowing
+                  ? styles.creatorActionButtonFollowing
+                  : styles.creatorActionButtonPrimary,
+              ]}
+              onPress={onFollow}
+            >
+              {isFollowing ? (
+                <CheckTwo size={15} color={themeColors.primary} />
+              ) : (
+                <UserPlus size={16} color="#000000" />
+              )}
+            </TouchableOpacity>
 
-          {showCreatorActions && (
-            <>
-              <TouchableOpacity
-                accessibilityLabel="Message creator"
-                accessibilityRole="button"
-                style={styles.creatorActionButton}
-                onPress={onMessage}
-              >
-                <Chat size={16} color={themeColors.white} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityLabel={isFollowing ? 'Following creator' : 'Follow creator'}
-                accessibilityRole="button"
-                style={styles.creatorActionButton}
-                onPress={onFollow}
-              >
-                {isFollowing ? (
-                  <CheckTwo size={16} color={themeColors.primary} />
-                ) : (
-                  <UserPlus size={16} color={themeColors.white} />
-                )}
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
+            {/* 2. MESSAGE (Dark circle, solid white filled envelope) */}
+            <TouchableOpacity
+              accessibilityLabel="Message creator"
+              accessibilityRole="button"
+              style={[styles.creatorActionButton, styles.creatorActionButtonDark]}
+              onPress={onMessage}
+            >
+              <Chat size={15} color={themeColors.white} filled />
+            </TouchableOpacity>
+
+            {/* 3. CONNECT (Gold circle, black Handshake icon) */}
+            <TouchableOpacity
+              accessibilityLabel={
+                resolvedConnectionState === 'accepted'
+                  ? 'Connected'
+                  : resolvedConnectionState === 'incoming'
+                    ? 'Accept connection'
+                    : resolvedConnectionState === 'requested'
+                      ? 'Connection requested'
+                      : 'Connect with creator'
+              }
+              accessibilityRole="button"
+              style={[
+                styles.creatorActionButton,
+                resolvedConnectionState === 'accepted'
+                  ? styles.creatorActionButtonAccepted
+                  : resolvedConnectionState === 'incoming'
+                    ? styles.creatorActionButtonIncoming
+                    : resolvedConnectionState === 'requested'
+                      ? styles.creatorActionButtonRequested
+                      : styles.creatorActionButtonPrimary,
+              ]}
+              onPress={onConnect}
+            >
+              {resolvedConnectionState === 'accepted' ? (
+                <Handshake size={16} color="#34D399" />
+              ) : resolvedConnectionState === 'incoming' ? (
+                <CheckTwo size={15} color={themeColors.white} />
+              ) : resolvedConnectionState === 'requested' ? (
+                <Ionicons
+                  name="time-outline"
+                  size={16}
+                  color={themeColors.primary as string}
+                />
+              ) : (
+                <Handshake size={16} color="#000000" />
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* BADGE */}
         <View style={styles.badge}>
@@ -234,11 +280,70 @@ const BookCard = ({
             {title}
           </Text>
 
-          <Text style={styles.author} numberOfLines={1}>
-            By {author}
-          </Text>
+          <View style={styles.authorRow}>
+            <Text style={[styles.author, { flex: 1 }]} numberOfLines={1}>
+              By {author}
+            </Text>
+            {onBookmark ? (
+              <TouchableOpacity
+                style={styles.bookmarkBtn}
+                onPress={onBookmark}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityLabel={
+                  bookmarked ? 'Remove bookmark' : 'Bookmark book'
+                }
+                accessibilityRole="button"
+              >
+                {bookmarked ? (
+                  <BookMark
+                    width={responsiveWidth(4)}
+                    height={responsiveWidth(4)}
+                    color={themeColors.primary}
+                    bookmarked
+                  />
+                ) : (
+                  <BookMark
+                    width={responsiveWidth(4)}
+                    height={responsiveWidth(4)}
+                    color="#fff"
+                  />
+                )}
+              </TouchableOpacity>
+            ) : null}
+          </View>
 
           <View style={styles.likeBadge}>
+            {/* VOTES */}
+            <View style={styles.row}>
+              <Vote size={responsiveWidth(3.2)} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={styles.likeText}
+              >
+                {formatCount(votes ?? 0)}
+              </Text>
+            </View>
+
+            {/* RATING */}
+            <View style={styles.row}>
+              <Star
+                size={responsiveWidth(3.2)}
+                filled
+                color={themeColors.primary}
+                fillColor={themeColors.primary}
+              />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={styles.likeText}
+              >
+                {formattedRating}
+              </Text>
+            </View>
+
             {/* LIKE */}
             <TouchableOpacity
               onPress={() => {
@@ -265,34 +370,37 @@ const BookCard = ({
                             : require('../../../../assets/Likes/heart.png')
                   }
                   style={{
-                    width: responsiveWidth(4.5),
-                    height: responsiveWidth(4.5),
+                    width: responsiveWidth(3.5),
+                    height: responsiveWidth(3.5),
                   }}
                   resizeMode="contain"
                 />
               ) : (
-                <Heart size={responsiveWidth(4)} color={themeColors.white} />
+                <Heart size={responsiveWidth(3.2)} color={themeColors.white} />
               )}
 
-              <Text style={styles.likeText}>{formatCount(likes)}</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={styles.likeText}
+              >
+                {formatCount(likes ?? 0)}
+              </Text>
             </TouchableOpacity>
 
             {/* VIEWS */}
             <View style={styles.row}>
-              <EyeTwo size={responsiveWidth(4.2)} color={themeColors.white} />
+              <EyeTwo size={responsiveWidth(3.5)} color={themeColors.white} />
 
-              <Text style={styles.likeText}>{formatCount(views)}</Text>
-            </View>
-
-            {/* RATING */}
-            <View style={styles.row}>
-              <Star
-                size={responsiveWidth(3.5)}
-                color={themeColors.white}
-                rating={rating ? Number(rating) : 0}
-              />
-
-              <Text style={styles.likeText}>{formattedRating}</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={styles.likeText}
+              >
+                {formatCount(views ?? 0)}
+              </Text>
             </View>
           </View>
         </View>
@@ -343,18 +451,69 @@ const styles = StyleSheet.create({
     top: responsiveHeight(1.2),
     right: responsiveWidth(2.5),
     alignItems: 'center',
-    gap: responsiveHeight(0.3),
+    gap: responsiveHeight(0.65),
   },
 
   creatorActionButton: {
-    width: responsiveWidth(9),
-    height: responsiveWidth(9),
-    borderRadius: responsiveWidth(4.5),
+    width: responsiveWidth(8.2),
+    height: responsiveWidth(8.2),
+    borderRadius: responsiveWidth(4.1),
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+
+  creatorActionButtonPrimary: {
+    backgroundColor: themeColors.primary,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(0,0,0,0.12)',
+  },
+
+  creatorActionButtonDark: {
+    backgroundColor: 'rgba(15, 20, 28, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+
+  creatorActionButtonFollowing: {
+    backgroundColor: 'rgba(15, 20, 28, 0.9)',
+    borderWidth: 1,
+    borderColor: themeColors.primary,
+  },
+
+  creatorActionButtonRequested: {
+    backgroundColor: 'rgba(15, 20, 28, 0.9)',
+    borderWidth: 1,
+    borderColor: themeColors.primary,
+  },
+
+  creatorActionButtonIncoming: {
+    backgroundColor: '#16A34A',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+
+  creatorActionButtonAccepted: {
+    backgroundColor: 'rgba(16, 185, 129, 0.24)',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.75)',
+  },
+
+  authorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: responsiveWidth(1.5),
+    marginTop: responsiveHeight(0.2),
+  },
+
+  bookmarkBtn: {
+    padding: responsiveWidth(0.6),
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   badge: {
@@ -400,25 +559,29 @@ const styles = StyleSheet.create({
 
     backgroundColor: 'rgba(0,0,0,0.72)',
 
-    paddingHorizontal: responsiveWidth(2.5),
-    paddingVertical: responsiveHeight(0.7),
+    paddingHorizontal: responsiveWidth(1.8),
+    paddingVertical: responsiveHeight(0.65),
 
     borderRadius: responsiveWidth(3),
 
     marginTop: responsiveHeight(0.8),
+    gap: responsiveWidth(1),
   },
 
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 1,
+    minWidth: 0,
   },
 
   likeText: {
     color: '#fff',
-    fontSize: responsiveFont(10),
-    marginLeft: responsiveWidth(1),
+    fontSize: responsiveFont(9),
+    marginLeft: responsiveWidth(0.7),
     fontFamily: Fonts.Medium,
+    includeFontPadding: false,
   },
 
   reactionContainer: {

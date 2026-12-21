@@ -7,6 +7,7 @@ import {
   handleConnectionAccept,
   handleConnectionReject,
   handleConnectionRequest,
+  withdrawConnectionApi,
 } from '../../services/connectionApi';
 import api from '../../../Instance/Instance';
 
@@ -66,6 +67,21 @@ export const rejectConnection = createAsyncThunk(
       return { connection_id, data: res };
     } catch (error: any) {
       return rejectWithValue(error?.message);
+    }
+  },
+);
+
+// ✅ WITHDRAW
+export const withdrawConnection = createAsyncThunk(
+  'connection/withdrawConnection',
+  async (connection_id: number, { rejectWithValue }) => {
+    try {
+      const res = await withdrawConnectionApi(connection_id);
+      return { connection_id, data: res };
+    } catch (error: any) {
+      return rejectWithValue(
+        error?.response?.data?.message || error?.message || 'Unable to withdraw request',
+      );
     }
   },
 );

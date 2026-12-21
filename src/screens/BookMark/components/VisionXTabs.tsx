@@ -368,7 +368,8 @@ const VisionXTabs = () => {
               title={item?.synopsis?.title}
               avatar={item?.synopsis?.user?.profile_photo_path}
               name={item?.synopsis?.user?.name}
-              user_name={item?.user?.user_name}
+              user_name={item?.synopsis?.user?.user_name || item?.user?.user_name}
+              creator={item?.synopsis?.user || item?.user}
               time={item?.synopsis?.createdAt}
               likes={
                 likeCountMap[item?.synopsis?.id] ?? item?.synopsis?.likes_count
@@ -389,6 +390,7 @@ const VisionXTabs = () => {
                 })
               }
               views={item?.synopsis?.views}
+              votes={item?.synopsis?.ratings_count ?? 0}
               rating={item?.synopsis?.avg_rating}
               type={item?.synopsis?.platform}
               link={item?.synopsis?.link}

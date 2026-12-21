@@ -43,6 +43,8 @@ import SingleMovieDetailsSkeleton from '../Movie/components/SingleMovieDetailsSk
 import ActionBar from '../../components/AcrtionBar/ActionBar';
 import FollowButton from '../../components/Buttons/FollowButton';
 import EyeTwo from '../../assets/SVG/EyeTwo';
+import Vote from '../../assets/SVG/Vote';
+import { formatCount } from '../../utils/date';
 
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -588,6 +590,23 @@ const SingleVisionXDetails = () => {
             }}
             items={[
               {
+                icon: <Vote size={16} />,
+                label: formatCount(selectedVisionX?.ratings_count ?? 0),
+                title: 'Votes',
+              },
+              {
+                icon: (
+                  <Star
+                    size={16}
+                    filled
+                    color={themeColors.primary}
+                    fillColor={themeColors.primary}
+                  />
+                ),
+                label: rating,
+                title: 'Rating',
+              },
+              {
                 isLike: true,
 
                 liked:
@@ -599,12 +618,12 @@ const SingleVisionXDetails = () => {
                     ? reactionMap[selectedVisionX?.id]
                     : selectedVisionX?.emoji_type
                   : null,
-                title: 'Like',
-                icon: <Heart size={18} color={isDark ? '#fff' : '#000'} />,
+                title: 'Likes',
+                icon: <Heart size={16} color={isDark ? '#fff' : '#000'} />,
 
-                activeIcon: <HeartActive size={18} color={themeColors.red} />,
+                activeIcon: <HeartActive size={16} color={themeColors.red} />,
 
-                label: `${likeCount}`,
+                label: formatCount(likeCount ?? 0),
 
                 onPress: () => {
                   if (!showReactions) {
@@ -622,17 +641,12 @@ const SingleVisionXDetails = () => {
                 },
               },
               {
-                icon: <EyeTwo size={22} color={isDark ? '#fff' : '#000'} />,
-                label: selectedVisionX?.views ?? '0',
-                title: 'View',
+                icon: <EyeTwo size={19} color={isDark ? '#fff' : '#000'} />,
+                label: formatCount(selectedVisionX?.views ?? 0),
+                title: 'Views',
               },
               {
-                icon: <Star size={18} color={themeColors.primary} rating={rating ? Number(rating) : 0}/>,
-                label: rating,
-                title: 'Rating',
-              },
-              {
-                icon: <Share size={18} color={isDark ? '#fff' : '#000'} />,
+                icon: <Share size={16} color={isDark ? '#fff' : '#000'} />,
                 title: 'Share',
                 onPress: handleShare,
               },
@@ -657,32 +671,45 @@ const SingleVisionXDetails = () => {
           </View>
 
           {/* USER */}
-          <View style={styles.userRow}>
-            <Avatar
-              uri={selectedVisionX?.user?.profileImage}
-              name={selectedVisionX?.user?.name}
-              size={24}
-            />
-            <Text
-              style={[
-                styles.author,
-                { color: isDark ? themeColors.white : themeColors.black },
-              ]}
-            >
-              {selectedVisionX?.user?.name}
-            </Text>
+          <View>
+            <View style={styles.userRow}>
+              <Avatar
+                uri={selectedVisionX?.user?.profileImage}
+                name={selectedVisionX?.user?.name}
+                size={24}
+              />
+              <View style={{ flexShrink: 1 }}>
+                <Text
+                  style={[
+                    styles.author,
+                    { color: isDark ? themeColors.white : themeColors.black },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {selectedVisionX?.user?.name}
+                </Text>
+                {!!(
+                  selectedVisionX?.user?.user_name ||
+                  selectedVisionX?.user?.username
+                ) && (
+                  <Text style={{ color: '#8E8E93', fontSize: 12 }}>
+                    @{selectedVisionX?.user?.user_name || selectedVisionX?.user?.username}
+                  </Text>
+                )}
+              </View>
+              <Text
+                style={[
+                  styles.date,
+                  { color: isDark ? themeColors.white : themeColors.black },
+                ]}
+              >
+                - {getTimeAgo(selectedVisionX?.createdAt)}
+              </Text>
+            </View>
             <CreatorInlineActions
               creator={selectedVisionX?.user}
               onRefresh={() => dispatch(getVisionXByIdThunk(visionxId))}
             />
-            <Text
-              style={[
-                styles.date,
-                { color: isDark ? themeColors.white : themeColors.black },
-              ]}
-            >
-              - {getTimeAgo(selectedVisionX?.createdAt)}
-            </Text>
           </View>
 
           {/* ABOUT */}
@@ -742,7 +769,7 @@ const SingleVisionXDetails = () => {
           {/* BUTTON */}
           <View style={styles.buttonContainer}>
             <PrimaryButton
-              title="Rate Now"
+              title="Vote Now"
               onPress={() => setRatingVisible(true)}
             />
           </View>

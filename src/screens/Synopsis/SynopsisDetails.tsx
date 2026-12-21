@@ -38,6 +38,7 @@ import ActionBar from '../../components/AcrtionBar/ActionBar';
 import FollowButton from '../../components/Buttons/FollowButton';
 import CreatorInlineActions from '../../components/CreatorInlineActions';
 import EyeTwo from '../../assets/SVG/EyeTwo';
+import Vote from '../../assets/SVG/Vote';
 import { useDispatch, useSelector } from 'react-redux';
 import he from 'he';
 import {
@@ -58,7 +59,7 @@ import {
   updateRatingLocal,
 } from '../../redux/slices/bookSlice';
 import { follow, unFollow } from '../../redux/slices/profileSlice';
-import { formatDate } from '../../utils/date';
+import { formatCount, formatDate } from '../../utils/date';
 import GenreBadge from '../../components/Badges/GenreBadge';
 import ReportModal from '../../components/Modals/ReportModal';
 import CreatorConnectionModal from '../../components/Modals/CreatorConnectionModal';
@@ -513,6 +514,23 @@ const SynopsisDetails = () => {
               }}
               items={[
                 {
+                  icon: <Vote size={16} />,
+                  label: formatCount(selectedSynopses?.ratings_count ?? 0),
+                  title: 'Votes',
+                },
+                {
+                  icon: (
+                    <Star
+                      size={16}
+                      filled
+                      color={themeColors.primary}
+                      fillColor={themeColors.primary}
+                    />
+                  ),
+                  label: rating,
+                  title: 'Rating',
+                },
+                {
                   isLike: true,
 
                   liked:
@@ -523,12 +541,12 @@ const SynopsisDetails = () => {
                     ? reactionMap[selectedSynopses?.id] ??
                     selectedSynopses?.emoji_type
                     : null,
-                  title: 'Like',
-                  icon: <Heart size={18} color={isDark ? '#fff' : '#000'} />,
+                  title: 'Likes',
+                  icon: <Heart size={16} color={isDark ? '#fff' : '#000'} />,
 
-                  activeIcon: <HeartActive size={18} color={themeColors.red} />,
+                  activeIcon: <HeartActive size={16} color={themeColors.red} />,
 
-                  label: `${likeCount}`,
+                  label: formatCount(likeCount ?? 0),
 
                   onPress: () => {
                     if (!showReactions) {
@@ -547,17 +565,12 @@ const SynopsisDetails = () => {
                   },
                 },
                 {
-                  icon: <EyeTwo size={22} color={isDark ? '#fff' : '#000'} />,
-                  label: selectedSynopses?.views ?? '0',
-                  title: 'View',
+                  icon: <EyeTwo size={19} color={isDark ? '#fff' : '#000'} />,
+                  label: formatCount(selectedSynopses?.views ?? 0),
+                  title: 'Views',
                 },
                 {
-                  icon: <Star size={18} color={themeColors.primary} rating={rating ? Number(rating) : 0}/>,
-                  label: rating,
-                  title: 'Rating',
-                },
-                {
-                  icon: <Share size={18} color={isDark ? '#fff' : '#000'} />,
+                  icon: <Share size={16} color={isDark ? '#fff' : '#000'} />,
                   title: 'Share',
                   onPress: handleShare,
                 },
@@ -626,28 +639,45 @@ const SynopsisDetails = () => {
                       size={14}
                       color={isDark ? themeColors.gray : themeColors.black}
                     />
-                    <Text
-                      style={[
-                        styles.author,
-                        {
-                          color: isDark ? themeColors.gray : themeColors.black,
-                        },
-                      ]}
-                      numberOfLines={1} ellipsizeMode='tail'
-                    >
-                      {selectedSynopses?.user?.name} -
-                    </Text>
+                    <View>
+                      <Text
+                        style={[
+                          styles.author,
+                          {
+                            color: isDark ? themeColors.gray : themeColors.black,
+                          },
+                        ]}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {selectedSynopses?.user?.name}
+                      </Text>
+                      {!!(
+                        selectedSynopses?.user?.user_name ||
+                        selectedSynopses?.user?.username
+                      ) && (
+                        <Text
+                          style={[
+                            styles.author,
+                            { color: '#8E8E93', fontSize: 12 },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          @{selectedSynopses?.user?.user_name || selectedSynopses?.user?.username}
+                        </Text>
+                      )}
+                    </View>
                     </TouchableOpacity>
-                    <CreatorInlineActions
-                      creator={selectedSynopses?.user}
-                      onRefresh={() => dispatch(getBookByIdThunk(selectedSynopses.id))}
-                    />
                   </View>
 
                   <Text style={styles.date}>
                     {formatDate(selectedSynopses?.createdAt)}
                   </Text>
                 </View>
+                <CreatorInlineActions
+                  creator={selectedSynopses?.user}
+                  onRefresh={() => dispatch(getBookByIdThunk(selectedSynopses.id))}
+                />
               </View>
 
               {/* DESCRIPTION */}
@@ -808,6 +838,7 @@ const SynopsisDetails = () => {
                         bookmarked={bookmarkedIds.includes(item.id)}
                         onBookmark={() => handleBookmark(item.id)}
                         likes={likeCountMap[item.id] ?? item.likes_count}
+                        votes={item?.ratings_count ?? 0}
                         views={item?.views}
                         rating={item?.avg_rating ?? '0'}
                         title={item?.title}
@@ -837,7 +868,7 @@ const SynopsisDetails = () => {
               {/* 🔥 BUTTON AT BOTTOM */}
               <View style={styles.buttonContainer}>
                 <PrimaryButton
-                  title="Rate now"
+                  title="Vote Now"
                   onPress={() => setRatingVisible(true)}
                 />
               </View>

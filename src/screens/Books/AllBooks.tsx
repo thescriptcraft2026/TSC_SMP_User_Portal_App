@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Alert,
   Dimensions,
   StatusBar,
   StyleSheet,
@@ -22,7 +23,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import AuthHeader from '../../components/Header/AuthHeader';
 import { themeColors } from '../../theme/colors';
-import BookCard from './components/cards/BookCard';
+import BookCard, { BookConnectionState } from './components/cards/BookCard';
 import CardSkeleton from '../../components/Cards/CardSkeleton';
 import Tabs from '../../components/Tabs/Tabs';
 
@@ -38,7 +39,12 @@ import { getBooks } from '../../redux/slices/bookSlice';
 import { useHandleLike } from '../../hooks/useHandleLike';
 import { useHandleBookmark } from '../../hooks/useHandleBookmark';
 import { ReactionType } from '../../hooks/useEmojiReaction';
-import { follow, unFollow } from '../../redux/slices/profileSlice';
+import { connect, follow, unFollow } from '../../redux/slices/profileSlice';
+import {
+  acceptConnection,
+  withdrawConnection,
+} from '../../redux/slices/connectionSlice';
+import { useToast } from '../../components/Toast/ToastProvider';
 import Plus from '../../assets/SVG/Plus';
 import StarBanner from '../../assets/SVG/StarBanner';
 import { Fonts } from '../../constants/Fonts';
@@ -63,6 +69,9 @@ const AllBooks = () => {
   const [showSearch, setShowSearch] = useState(false);
   const [showGenreDropdown, setShowGenreDropdown] = useState(false);
   const [activeReactionBookId, setActiveReactionBookId] = useState<string | null>(null);
+  const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
+  const [connStateMap, setConnStateMap] = useState<Record<string, BookConnectionState>>({});
+  const [connObjMap, setConnObjMap] = useState<Record<string, any>>({});
 
   const TABS = ['Recent', 'Most Rated', 'Most Viewed'];
 
@@ -70,15 +79,88 @@ const AllBooks = () => {
     (state: any) => state.book,
   );
   const authUser = useSelector((state: any) => state.auth.user);
+  const normalizedAuthUser = authUser?.data ?? authUser?.user ?? authUser;
+  const viewerId =
+    normalizedAuthUser?.id ??
+    normalizedAuthUser?.userId ??
+    normalizedAuthUser?.user_id;
+  const viewerUsername = String(
+    normalizedAuthUser?.user_name ?? normalizedAuthUser?.username ?? '',
+  )
+    .trim()
+    .toLowerCase();
+  const { show } = useToast();
 
   // ✅ custom hooks
   const { handleLike, likedIds, reactionMap, likeCountMap } = useHandleLike();
 
   const { handleBookmark, bookmarkedIds } = useHandleBookmark();
 
+  const isOwnCreator = useCallback(
+    (creator: any) => {
+      const creatorId =
+        creator?.id ?? creator?.userId ?? creator?.user_id ?? creator?.added_by;
+      if (
+        creatorId != null &&
+        viewerId != null &&
+        String(creatorId).trim() !== '' &&
+        String(creatorId) === String(viewerId)
+      ) {
+        return true;
+      }
+      const creatorUsername = String(
+        creator?.user_name ?? creator?.username ?? '',
+      )
+        .trim()
+        .toLowerCase();
+      return Boolean(viewerUsername && creatorUsername === viewerUsername);
+    },
+    [viewerId, viewerUsername],
+  );
+
+  const getCreatorFollowing = useCallback(
+    (creator: any): boolean => {
+      const key = creator?.id != null ? String(creator.id) : '';
+      if (key && key in followingMap) return followingMap[key];
+      return creator?.isFollowing === 1 || creator?.isFollowing === true;
+    },
+    [followingMap],
+  );
+
+  const getCreatorConnectionState = useCallback(
+    (creator: any): BookConnectionState => {
+      const key = creator?.id != null ? String(creator.id) : '';
+      if (key && key in connStateMap) return connStateMap[key];
+
+      const statusObj = (key ? connObjMap[key] : null) ?? creator?.connectionStatus;
+      const rawStatus = String(
+        statusObj?.status ?? creator?.connection_status ?? '',
+      ).toLowerCase();
+
+      if (rawStatus === 'accepted' || rawStatus === 'connected') {
+        return 'accepted';
+      }
+      if (rawStatus === 'pending' || rawStatus === 'requested') {
+        if (
+          statusObj?.receiver_id != null &&
+          viewerId != null &&
+          String(statusObj.receiver_id) === String(viewerId)
+        ) {
+          return 'incoming';
+        }
+        return 'requested';
+      }
+      if (creator?.isConnected === 1 || creator?.isConnected === true) {
+        return 'accepted';
+      }
+      return 'none';
+    },
+    [connStateMap, connObjMap, viewerId],
+  );
+
   const handleMessageCreator = (book: any) => {
     const creator = book?.user;
-    if (!creator?.id) return;
+    if (!creator?.id || isOwnCreator(creator)) return;
 
     navigation.navigate('ChatRoom', {
       chatId: creator?.chat_id || book?.chat_id || null,
@@ -96,14 +178,137 @@ const AllBooks = () => {
 
   const handleFollowCreator = async (book: any) => {
     const creator = book?.user;
-    if (!creator?.id) return;
+    if (!creator?.id || isOwnCreator(creator)) return;
 
-    await dispatch(
-      creator?.isFollowing === 1 || creator?.isFollowing === true
-        ? unFollow(creator.id)
-        : follow(creator.id),
-    ).unwrap();
-    dispatch(getBooks({ page: 1, sort_by: sortBy, search, genre_id: genreId }));
+    const key = String(creator.id);
+    const prevFollowing = getCreatorFollowing(creator);
+    const nextFollowing = !prevFollowing;
+    setFollowingMap(prev => ({ ...prev, [key]: nextFollowing }));
+
+    try {
+      await dispatch(
+        prevFollowing ? unFollow(creator.id) : follow(creator.id),
+      ).unwrap();
+    } catch (error: any) {
+      setFollowingMap(prev => ({ ...prev, [key]: prevFollowing }));
+      show({
+        type: 'error',
+        title:
+          typeof error === 'string'
+            ? error
+            : error?.message || 'Unable to update follow status.',
+      });
+    }
+  };
+
+  const handleConnectCreator = async (book: any) => {
+    const creator = book?.user;
+    if (!creator?.id || isOwnCreator(creator)) return;
+
+    const key = String(creator.id);
+    const currentState = getCreatorConnectionState(creator);
+    const statusObj = connObjMap[key] ?? creator?.connectionStatus ?? null;
+
+    if (currentState === 'accepted') {
+      show({ type: 'info', title: 'Already connected' });
+      return;
+    }
+
+    if (currentState === 'requested') {
+      if (statusObj?.id) {
+        Alert.alert(
+          'Withdraw connection request',
+          `Are you sure you want to withdraw your connection request to ${
+            creator?.name || 'this user'
+          }?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Withdraw',
+              style: 'destructive',
+              onPress: async () => {
+                setConnStateMap(prev => ({ ...prev, [key]: 'none' }));
+                setConnObjMap(prev => ({ ...prev, [key]: null }));
+                try {
+                  await dispatch(
+                    withdrawConnection(Number(statusObj.id)),
+                  ).unwrap();
+                  show({
+                    type: 'success',
+                    title: 'Connection request withdrawn',
+                  });
+                } catch (error: any) {
+                  setConnStateMap(prev => ({ ...prev, [key]: 'requested' }));
+                  setConnObjMap(prev => ({ ...prev, [key]: statusObj }));
+                  show({
+                    type: 'error',
+                    title:
+                      typeof error === 'string'
+                        ? error
+                        : error?.message || 'Unable to withdraw request.',
+                  });
+                }
+              },
+            },
+          ],
+        );
+      } else {
+        show({ type: 'info', title: 'Connection request already sent.' });
+      }
+      return;
+    }
+
+    if (currentState === 'incoming' && statusObj?.id) {
+      setConnStateMap(prev => ({ ...prev, [key]: 'accepted' }));
+      try {
+        await dispatch(acceptConnection(Number(statusObj.id))).unwrap();
+        setConnObjMap(prev => ({
+          ...prev,
+          [key]: { ...statusObj, status: 'accepted' },
+        }));
+        show({ type: 'success', title: 'Connection accepted' });
+      } catch (error: any) {
+        setConnStateMap(prev => ({ ...prev, [key]: 'incoming' }));
+        show({
+          type: 'error',
+          title:
+            typeof error === 'string'
+              ? error
+              : error?.message || 'Unable to accept connection.',
+        });
+      }
+      return;
+    }
+
+    setConnStateMap(prev => ({ ...prev, [key]: 'requested' }));
+    try {
+      const res = await dispatch(connect(Number(creator.id))).unwrap();
+      const returnedConn = res?.data ?? null;
+      const statusFromRes = String(
+        returnedConn?.status ?? res?.status ?? '',
+      ).toLowerCase();
+      setConnObjMap(prev => ({ ...prev, [key]: returnedConn }));
+      setConnStateMap(prev => ({
+        ...prev,
+        [key]: statusFromRes === 'accepted' ? 'accepted' : 'requested',
+      }));
+      show({
+        type: 'success',
+        title: res?.message || 'Connection request sent.',
+      });
+    } catch (error: any) {
+      const message =
+        typeof error === 'string'
+          ? error
+          : error?.message || 'Unable to send connection request.';
+      if (message.toLowerCase().includes('already')) {
+        setConnStateMap(prev => ({ ...prev, [key]: 'requested' }));
+        show({ type: 'info', title: message });
+      } else {
+        setConnStateMap(prev => ({ ...prev, [key]: 'none' }));
+        show({ type: 'error', title: message });
+      }
+    }
   };
 
   const handleBack = () => navigation.goBack();
@@ -466,13 +671,16 @@ const AllBooks = () => {
                   }
                   bookmarked={bookmarkedIds.includes(item?.id)}
                   onBookmark={() => handleBookmark(item?.id)}
-                  showCreatorActions={authUser?.id !== item?.user?.id}
-                  isFollowing={
-                    item?.user?.isFollowing === 1 || item?.user?.isFollowing === true
+                  showCreatorActions={
+                    Boolean(item?.user?.id) && !isOwnCreator(item?.user)
                   }
+                  isFollowing={getCreatorFollowing(item?.user)}
+                  connectionState={getCreatorConnectionState(item?.user)}
                   onMessage={() => handleMessageCreator(item)}
                   onFollow={() => handleFollowCreator(item)}
+                  onConnect={() => handleConnectCreator(item)}
                   likes={likeCountMap[item?.id] ?? item?.likes_count}
+                  votes={item?.ratings_count ?? 0}
                   views={item?.views}
                   rating={item?.avg_rating ?? '0'}
                   title={item?.title}

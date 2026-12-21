@@ -16,6 +16,7 @@ import Star from '../../../assets/SVG/Star';
 import { Fonts } from '../../../constants/Fonts';
 import LinearGradient from 'react-native-linear-gradient';
 import EyeTwo from '../../../assets/SVG/EyeTwo';
+import Vote from '../../../assets/SVG/Vote';
 import {
   ReactionType,
   useEmojiReaction,
@@ -35,6 +36,7 @@ type Props = {
   bookmarked?: boolean;
   onBookmark?: () => void;
   likes?: number | any;
+  votes?: number | any;
   rating?: string;
   title?: string;
   author?: string;
@@ -62,6 +64,7 @@ const SynopsisCard = ({
   bookmarked = false,
   onBookmark,
   likes,
+  votes = 0,
   rating,
   title,
   author,
@@ -175,12 +178,20 @@ const SynopsisCard = ({
                 >
                   By {author}
                 </Text>
-                <CreatorInlineActions creator={creator} />
+                {!!(creator?.user_name || creator?.username) && (
+                  <>
+                    <Text style={styles.dot}> • </Text>
+                    <Text style={styles.author} numberOfLines={1}>
+                      @{creator?.user_name || creator?.username}
+                    </Text>
+                  </>
+                )}
                 <Text style={styles.dot}> • </Text>
                 <Text style={styles.dateText} numberOfLines={1}>
                   {getDisplayTime(createdAt)}
                 </Text>
               </View>
+              <CreatorInlineActions creator={creator} />
             </View>
 
             <Text
@@ -228,9 +239,25 @@ const SynopsisCard = ({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 22,
+              gap: 14,
+              flexShrink: 1,
             }}
           >
+            <View style={styles.row}>
+              <Vote size={15} />
+              <Text style={styles.likeText}>{formatCount(votes ?? 0)}</Text>
+            </View>
+
+            <View style={styles.row}>
+              <Star
+                size={15}
+                filled
+                color={themeColors.primary}
+                fillColor={themeColors.primary}
+              />
+              <Text style={styles.likeText}>{formattedRating}</Text>
+            </View>
+
             <TouchableOpacity
               onPress={() => {
                 if (!showReactions) {
@@ -262,18 +289,14 @@ const SynopsisCard = ({
                   resizeMode="contain"
                 />
               ) : (
-                <Heart size={18} color={themeColors.white} />
+                <Heart size={16} color={themeColors.white} />
               )}
-              <Text style={styles.likeText}>{formatCount(likes)}</Text>
+              <Text style={styles.likeText}>{formatCount(likes ?? 0)}</Text>
             </TouchableOpacity>
-            <View style={styles.row}>
-              <EyeTwo size={22} color={themeColors.white} />
-              <Text style={styles.likeText}>{formatCount(views)}</Text>
-            </View>
 
             <View style={styles.row}>
-              <Star size={16} color={themeColors.white} rating={rating ? Number(rating) : 0}/>
-              <Text style={styles.likeText}>{formattedRating}</Text>
+              <EyeTwo size={18} color={themeColors.white} />
+              <Text style={styles.likeText}>{formatCount(views ?? 0)}</Text>
             </View>
           </View>
           {/* Heart */}
@@ -351,8 +374,9 @@ const styles = StyleSheet.create({
 
   bottomContainer: {
     flex: 1,
-    height: 120,
+    minHeight: 120,
     justifyContent: 'space-between',
+    gap: 4,
   },
   row: {
     flexDirection: 'row',

@@ -19,6 +19,7 @@ import Avatar from '../../../../components/Avatar/Avatar';
 import { Fonts } from '../../../../constants/Fonts';
 import Heart from '../../../../assets/SVG/Heart';
 import EyeTwo from '../../../../assets/SVG/EyeTwo';
+import Vote from '../../../../assets/SVG/Vote';
 import Share from '../../../../assets/SVG/Share';
 import BookMark from '../../../../assets/SVG/BookMark';
 import {
@@ -26,6 +27,7 @@ import {
   ReactionType,
 } from '../../../../hooks/useEmojiReaction';
 import { getDisplayTime } from '../../../../utils/timeAgo';
+import { formatCount } from '../../../../utils/date';
 import EmbeddedMedia from '../../../../components/Media/EmbeddedMedia';
 import Star from '../../../../assets/SVG/Star';
 import CreatorInlineActions from '../../../../components/CreatorInlineActions';
@@ -38,6 +40,7 @@ type Props = {
   user_name?: string;
   creator?: any;
   likes?: any;
+  votes?: number | any;
   views?: number | any;
   rating?: number;
   type?:
@@ -86,6 +89,7 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
       user_name,
       creator,
       likes,
+      votes = 0,
       views,
       rating,
       type = 'image',
@@ -283,28 +287,28 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
           </TouchableOpacity>
 
           <View style={styles.userRow}>
-            <TouchableOpacity
-              activeOpacity={0.6}
-              onPress={handleUser}
-            >
-              <Text style={styles.userName}>
-                {name}
-              </Text>
-              <View style={styles.nameRow}>
-                {user_name && (
-                  <>
-
-                    <Text style={[styles.user_Name]}>@{user_name}</Text>
-                    <Text style={{ color: "#7f7f7fff" }}>•</Text>
-                  </>
-                )}
-                <Text style={styles.time}>
-                  {getDisplayTime(time)}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <TouchableOpacity
+                activeOpacity={0.6}
+                onPress={handleUser}
+              >
+                <Text style={styles.userName}>
+                  {name}
                 </Text>
-              </View>
-            </TouchableOpacity>
-            <CreatorInlineActions creator={creator} style={{ marginTop: 3 }} />
-
+                <View style={styles.nameRow}>
+                  {user_name && (
+                    <>
+                      <Text style={[styles.user_Name]}>@{user_name}</Text>
+                      <Text style={{ color: "#7f7f7fff" }}>•</Text>
+                    </>
+                  )}
+                  <Text style={styles.time}>
+                    {getDisplayTime(time)}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+              <CreatorInlineActions creator={creator} />
+            </View>
           </View>
 
           {!isReported && (
@@ -391,6 +395,33 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
           <View style={styles.floatingActions}>
             <View style={styles.leftActions}>
               {/* ================================================= */}
+              {/* VOTES */}
+              {/* ================================================= */}
+
+              <View style={styles.iconRow}>
+                <Vote size={17} />
+
+                <Text style={styles.floatingText}>
+                  {formatCount(votes ?? 0)}
+                </Text>
+              </View>
+
+              {/* ================================================= */}
+              {/* RATING */}
+              {/* ================================================= */}
+
+              <View style={styles.iconRow}>
+                <Star
+                  size={17}
+                  filled
+                  color={themeColors.primary}
+                  fillColor={themeColors.primary}
+                />
+
+                <Text style={styles.floatingText}>{formateRating}</Text>
+              </View>
+
+              {/* ================================================= */}
               {/* LIKE */}
               {/* ================================================= */}
 
@@ -434,13 +465,6 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
 
                 <TouchableOpacity
                   style={styles.iconRow}
-                  // onPress={() => {
-                  //   if (!showReactions) {
-                  //     onReactionSelect?.(
-                  //       undefined,
-                  //     );
-                  //   }
-                  // }}
                   onPress={() => {
                     // If reaction popup is open, close it first
                     if (showReactions) {
@@ -470,14 +494,14 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
                                 : require('../../../../assets/Likes/heart.png')
                       }
                       style={{
-                        width: 22,
-                        height: 22,
+                        width: 20,
+                        height: 20,
                       }}
                       resizeMode="contain"
                     />
                   ) : (
                     <Heart
-                      size={22}
+                      size={19}
                       color={themeColors.white}
                     />
                   )}
@@ -487,7 +511,7 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
                       styles.floatingText
                     }
                   >
-                    {likes ?? 0}
+                    {formatCount(likes ?? 0)}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -498,7 +522,7 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
 
               <View style={styles.iconRow}>
                 <EyeTwo
-                  size={22}
+                  size={20}
                   color={themeColors.white}
                 />
 
@@ -507,23 +531,7 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
                     styles.floatingText
                   }
                 >
-                  {views ?? 0}
-                </Text>
-              </View>
-
-              {/* ================================================= */}
-              {/* RATING */}
-              {/* ================================================= */}
-
-              <View style={styles.iconRow}>
-                <Star size={18} color={themeColors.white} rating={rating ? Number(rating) : 0} />
-
-                <Text
-                  style={
-                    styles.floatingText
-                  }
-                >
-                  {formateRating}
+                  {formatCount(views ?? 0)}
                 </Text>
               </View>
 
@@ -536,7 +544,7 @@ const VisionCard = forwardRef<VisionCardHandle, Props>(
                 onPress={onShare}
               >
                 <Share
-                  size={22}
+                  size={19}
                   color={themeColors.white}
                 />
               </TouchableOpacity>
@@ -674,7 +682,7 @@ const styles = StyleSheet.create({
   leftActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
   },
 
   iconRow: {

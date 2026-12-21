@@ -249,8 +249,10 @@ const VisionXTab = ({ data, loadMoree, isLoading = false, hasMore = true }: Prop
               avatar={item?.user?.profile_photo_path}
               name={item?.user?.name}
               user_name={item?.user?.user_name}
+              creator={item?.user}
               time={item?.createdAt}
               likes={item?.likes_count}
+              votes={item?.ratings_count ?? 0}
               views={item?.views}
               rating={item?.avg_rating}
               type={item?.platform}
