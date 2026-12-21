@@ -35,6 +35,7 @@ interface ContestState {
   participantsPage: number;
   participantsHasMore: boolean;
   participantsLoading: boolean;
+  participantsTotalItems: number;
 
   myContestPage: number;
   myContestHasMore: boolean;
@@ -275,6 +276,7 @@ const initialState: ContestState = {
   participantsPage: 1,
   participantsHasMore: true,
   participantsLoading: false,
+  participantsTotalItems: 0,
 
   myContestPage: 1,
   myContestHasMore: true,
@@ -307,6 +309,9 @@ const contestSlice = createSlice({
     },
     resetParticipants: state => {
       state.participants = [];
+      state.participantsPage = 1;
+      state.participantsHasMore = true;
+      state.participantsTotalItems = 0;
       state.loading = false;
       state.error = null;
     },
@@ -556,9 +561,14 @@ const contestSlice = createSlice({
         }
 
         const totalPages = action.payload?.pagination?.total_pages || 1;
+        const totalItems =
+          action.payload?.pagination?.total_items ??
+          action.payload?.total ??
+          newData.length;
 
         state.participantsPage = page;
         state.participantsHasMore = page < totalPages;
+        state.participantsTotalItems = Number(totalItems) || 0;
       })
 
       .addCase(getParticipantsByContestId.rejected, (state, action: any) => {

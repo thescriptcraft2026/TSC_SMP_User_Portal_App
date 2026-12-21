@@ -1,31 +1,33 @@
-import React, { useRef, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
   Animated,
-  useColorScheme,
+  Image,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from 'react-native';
 
 import FastImage from 'react-native-fast-image';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import LinearGradient from 'react-native-linear-gradient';
 import ArrowUpRight from '../../../assets/SVG/ArrowUpRight';
 import { themeColors } from '../../../theme/colors';
 import { Fonts } from '../../../constants/Fonts';
-import GenreBadge from '../../../components/Badges/GenreBadge';
-import BookMark from '../../../assets/SVG/BookMark';
 import User from '../../../assets/SVG/User';
-import { formatCount } from '../../../utils/date';
+
+const FALLBACK_IMAGE = require('../../../assets/images/fallback.png');
 
 type Props = {
   url: string;
   title: string;
   subtitle: string;
   view?: any;
+  votesCount?: number | null;
   type: string;
   bookmarked?: boolean;
+  isOwnEntry?: boolean;
   onSaved?: () => void;
   onPress?: () => void;
   user?: any;
@@ -37,15 +39,32 @@ const SubmissionCard = ({
   subtitle,
   type,
   bookmarked,
+  isOwnEntry = false,
   onSaved,
   onPress,
-  view,
   user,
 }: Props) => {
   const scale = useRef(new Animated.Value(1)).current;
   const likeScale = useRef(new Animated.Value(1)).current;
   const isDark = true;
+  const { height: windowHeight } = useWindowDimensions();
+  const cardHeight = Math.round(Math.min(Math.max(windowHeight * 0.36, 270), 340));
   const [imageError, setImageError] = useState(false);
+
+  const trimmedUrl = typeof url === 'string' ? url.trim() : '';
+  const hasRemoteImage =
+    Boolean(trimmedUrl) &&
+    trimmedUrl.toLowerCase() !== 'null' &&
+    trimmedUrl.toLowerCase() !== 'undefined' &&
+    !imageError;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [url]);
+
+  const handleImageError = useCallback(() => {
+    setImageError(prev => (prev ? prev : true));
+  }, []);
 
   /* ---------------- THEME ---------------- */
   const colors = useMemo(() => {
@@ -101,18 +120,26 @@ const SubmissionCard = ({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
       >
-        <View style={styles.card}>
-          {/* IMAGE */}
+        <View style={[styles.card, { height: cardHeight }]}>
+          {/* Layer 1: Blurred AspectFill ambient backdrop + dark scrim */}
+          {hasRemoteImage && (
+            <Image
+              source={{ uri: trimmedUrl }}
+              style={styles.ambientImage}
+              resizeMode="cover"
+              blurRadius={Platform.OS === 'ios' ? 22 : 16}
+              onError={hasRemoteImage ? handleImageError : undefined}
+            />
+          )}
+          <View style={styles.ambientDarkOverlay} pointerEvents="none" />
+
+          {/* Layer 2: Uncropped AspectFit foreground image */}
           <FastImage
-            source={
-              imageError || !url
-                ? require('../../../assets/images/fallback.png')
-                : { uri: url }
-            }
-            style={styles.image}
-            resizeMode={FastImage.resizeMode.cover}
-            onError={() => setImageError(true)}
-            defaultSource={require('../../../assets/images/fallback.png')}
+            source={hasRemoteImage ? { uri: trimmedUrl } : FALLBACK_IMAGE}
+            style={styles.foregroundImage}
+            resizeMode={FastImage.resizeMode.contain}
+            onError={hasRemoteImage ? handleImageError : undefined}
+            defaultSource={FALLBACK_IMAGE}
           />
 
           {/* GRADIENT (IMPORTANT FOR DARK MODE READABILITY) */}
@@ -124,6 +151,13 @@ const SubmissionCard = ({
             }
             style={styles.gradient}
           />
+
+          {/* Layer 3: Overlay badge preserved above both image layers */}
+          {isOwnEntry && (
+            <View style={styles.yourEntryBadge}>
+              <Text style={styles.yourEntryText}>Your Entry</Text>
+            </View>
+          )}
 
           {/* CONTENT */}
           <View style={[styles.content, { backgroundColor: colors.glassBg }]}>
@@ -140,20 +174,6 @@ const SubmissionCard = ({
                     color={isDark ? themeColors.gray : themeColors.gray}
                   />
                   <Text style={[{ color: colors.textPrimary }]}>{user}</Text>
-                </View>
-                {/* RATING */}
-                <View
-                  style={[
-                    styles.ratingBox,
-                    { backgroundColor: colors.ratingBg },
-                  ]}
-                >
-                  <Ionicons name="eye" size={12} color="#FFD700" />
-                  <Text
-                    style={[styles.ratingText, { color: colors.ratingText }]}
-                  >
-                    {formatCount(view)}
-                  </Text>
                 </View>
               </View>
               <Text
@@ -209,9 +229,10 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    height: 200,
+    width: '100%',
     borderRadius: 20,
     overflow: 'hidden',
+    backgroundColor: '#000000',
     // iOS shadow
     shadowColor: '#000',
     shadowOpacity: 0.09,
@@ -221,8 +242,19 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
 
-  image: {
+  ambientImage: {
     ...StyleSheet.absoluteFillObject,
+    opacity: 0.35,
+  },
+
+  ambientDarkOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+
+  foregroundImage: {
+    width: '100%',
+    height: '100%',
   },
 
   gradient: {
@@ -230,6 +262,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: '100%',
     height: '65%',
+    zIndex: 2,
   },
 
   bookmark: {
@@ -253,6 +286,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     overflow: 'hidden',
+    zIndex: 4,
   },
 
   title: {
@@ -268,18 +302,19 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.SemiBold,
   },
 
-  ratingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  yourEntryBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(255, 184, 0, 0.92)',
     paddingHorizontal: 10,
-    paddingVertical: 1,
-    borderRadius: 10,
-    maxWidth: 60,
-    marginBottom: 4,
+    paddingVertical: 4,
+    borderRadius: 999,
+    zIndex: 5,
   },
 
-  ratingText: {
-    marginLeft: 4,
+  yourEntryText: {
+    color: '#000',
     fontSize: 11,
     fontFamily: Fonts.Bold,
   },

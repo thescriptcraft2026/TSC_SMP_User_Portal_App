@@ -19,7 +19,10 @@ import api from '../../../Instance/Instance';
 import { useToast } from '../../components/Toast/ToastProvider';
 import CreatorInlineActions from '../../components/CreatorInlineActions';
 import { useSelector } from 'react-redux';
-import { hasContestStarted } from '../../utils/contest';
+import {
+  hasContestStarted,
+  navigateToContestEntry,
+} from '../../utils/contest';
 
 const BookContestSubmissions = () => {
   const navigation = useNavigation<any>();
@@ -32,6 +35,8 @@ const BookContestSubmissions = () => {
   const { selectedContest } = useSelector((state: any) => state.contest);
   const contestId = route.params?.contestId || route.params?.id || route.params?.contest?.id;
   const contestTitle = route.params?.contestTitle || 'Book Contest';
+  const mySubmissionsOnly = Boolean(route.params?.mySubmissionsOnly);
+  const authUser = useSelector((state: any) => state.auth?.user);
   const startDate =
     route.params?.startDate ||
     route.params?.contest?.start_date ||
@@ -47,6 +52,30 @@ const BookContestSubmissions = () => {
     setRemoteBooks(null);
     const load = async () => {
       try {
+        if (mySubmissionsOnly) {
+          const response = await api.get(`/contest/book-submission/${contestId}/mine?_=${Date.now()}`);
+          const payload = response?.data?.data;
+          if (!payload) {
+            if (active) setRemoteBooks([]);
+            return;
+          }
+          const bundles = Array.isArray(payload) ? payload : [payload];
+          const fallbackUser = authUser?.data ?? authUser?.user ?? authUser;
+          const entries = bundles.flatMap((bundle: any) => [
+            ...(bundle?.books || []).map((book: any) => ({
+              ...book,
+              content_type: 'book',
+              submissionUser: bundle?.user || fallbackUser,
+            })),
+            ...(bundle?.synopses || []).map((synopsis: any) => ({
+              ...synopsis,
+              content_type: 'synopsis',
+              submissionUser: bundle?.user || fallbackUser,
+            })),
+          ]);
+          if (active) setRemoteBooks(entries);
+          return;
+        }
         const response = await api.get(`/contest/book-submission/${contestId}?_=${Date.now()}`);
         const payload = response?.data?.data;
         const bundles = Array.isArray(payload) ? payload : (payload?.submissions || []);
@@ -61,7 +90,7 @@ const BookContestSubmissions = () => {
     };
     load();
     return () => { active = false; };
-  }, [contestId, isContestUpcoming]));
+  }, [contestId, isContestUpcoming, mySubmissionsOnly]));
   const submissions = useMemo(() => {
     if (isContestUpcoming) return [];
     const selectedBooks = route.params?.selectedBooks || [];
@@ -122,7 +151,11 @@ const BookContestSubmissions = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <AuthHeader showBack title="Book Submissions" onBack={() => navigation.goBack()} />
+      <AuthHeader
+        showBack
+        title={mySubmissionsOnly ? 'My Book Submissions' : 'Book Submissions'}
+        onBack={() => navigation.goBack()}
+      />
       <FlatList
         data={submissions}
         keyExtractor={(item: any, index: number) =>
@@ -139,7 +172,9 @@ const BookContestSubmissions = () => {
               <View style={styles.stats}><Text style={styles.stat}><Text style={styles.statStrong}>{submissions.length}</Text> submissions</Text><Text style={styles.stat}><Text style={styles.statStrong}>{averageRating}</Text> average rating</Text></View>
             </View>
             <View style={styles.searchBox}><Ionicons name="search-outline" size={19} color="#8C8C95" /><TextInput value={search} onChangeText={setSearch} placeholder="Search submissions" placeholderTextColor="#777780" style={styles.searchInput} /></View>
-            <Text style={styles.sectionTitle}>Community submissions</Text>
+            <Text style={styles.sectionTitle}>
+              {mySubmissionsOnly ? 'My submissions' : 'Community submissions'}
+            </Text>
           </View>
         }
         renderItem={({ item }: any) => {
@@ -159,15 +194,32 @@ const BookContestSubmissions = () => {
               <View style={styles.cardBody}>
                 <Text style={styles.contentType}>{item.content_type === 'synopsis' ? 'SYNOPSIS' : 'BOOK'}</Text>
                 <Text style={styles.bookTitle} numberOfLines={2}>{item.title}</Text>
-                <View style={styles.creatorRow}>
+                <View>
                   <Text style={styles.author}>{item.submissionUser?.name || item.user?.name || item.author || 'Author'}</Text>
+                  {!!(item.submissionUser?.user_name || item.user?.user_name) && (
+                    <Text style={{ color: '#8E8E93', fontSize: 12 }}>
+                      @{item.submissionUser?.user_name || item.user?.user_name}
+                    </Text>
+                  )}
                   <CreatorInlineActions creator={item.submissionUser || item.user} />
                 </View>
                 <View style={styles.actionRow}>
                   <TouchableOpacity style={styles.action} onPress={() => handleLike(id)}><Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={20} color={isLiked ? '#FF5964' : '#fff'} /><Text style={styles.actionText}>{isLiked ? 'Liked' : 'Like'}</Text></TouchableOpacity>
                   <View style={styles.rating}><Text style={styles.rateLabel}>Rate</Text>{[1, 2, 3, 4, 5].map(value => <TouchableOpacity key={value} onPress={() => handleRating(id, value)}><Ionicons name={value <= rating ? 'star' : 'star-outline'} size={17} color={themeColors.primary} /></TouchableOpacity>)}</View>
                 </View>
-                <TouchableOpacity style={styles.viewButton} onPress={() => navigation.navigate('BookDetails', { bookId: item.id })}><Text style={styles.viewText}>View Book</Text><Ionicons name="arrow-forward" size={16} color={themeColors.primary} /></TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.viewButton}
+                  onPress={() => navigateToContestEntry(navigation, item, true)}
+                >
+                  <Text style={styles.viewText}>
+                    {String(
+                      item?.content_type ?? item?.contentType ?? 'book',
+                    ).toLowerCase() === 'synopsis'
+                      ? 'View Synopsis'
+                      : 'View Book'}
+                  </Text>
+                  <Ionicons name="arrow-forward" size={16} color={themeColors.primary} />
+                </TouchableOpacity>
               </View>
             </View>
           );

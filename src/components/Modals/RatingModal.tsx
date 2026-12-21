@@ -31,6 +31,7 @@ type Props = {
   onClose: () => void;
   onSubmit?: (rating: number) => void;
   initialRating?: number;
+  title?: string;
 };
 
 const RatingModal = ({
@@ -38,6 +39,7 @@ const RatingModal = ({
   onClose,
   onSubmit,
   initialRating = 0,
+  title = 'Cast your Vote',
 }: Props) => {
   const isDark = true;
   const insets = useSafeAreaInsets();
@@ -188,7 +190,7 @@ const RatingModal = ({
             <View>
 
             <Text style={[styles.title, { color: textColor }]}>
-              Rate your experience
+              {title}
             </Text>
 
             <Text style={[styles.desc]}>

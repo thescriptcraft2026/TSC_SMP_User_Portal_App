@@ -136,7 +136,7 @@ const SelectBooksForContest = () => {
 
   const renderBook = ({ item }: any) => {
     const selected = isSelected(item, 'book');
-    return <View style={[styles.bookWrap, selected && styles.selectedBook]}><BookCard image={item.image} height={255} width={CARD_WIDTH} ribbonText={item.genre?.name || 'BOOK'} title={item.title} author={item.user?.name || item.author} rating={item.avg_rating} likes={item.likes_count} views={item.views} onPress={() => toggleItem(item, 'book')} /><View style={[styles.check, selected && styles.checkActive]}><Ionicons name={selected ? 'checkmark' : 'add'} size={18} color={selected ? '#09090d' : '#fff'} /></View></View>;
+    return <View style={[styles.bookWrap, selected && styles.selectedBook]}><BookCard image={item.image} height={255} width={CARD_WIDTH} ribbonText={item.genre?.name || 'BOOK'} title={item.title} author={item.user?.name || item.author} rating={item.avg_rating} votes={item.ratings_count ?? 0} likes={item.likes_count} views={item.views} onPress={() => toggleItem(item, 'book')} /><View style={[styles.check, selected && styles.checkActive]}><Ionicons name={selected ? 'checkmark' : 'add'} size={18} color={selected ? '#09090d' : '#fff'} /></View></View>;
   };
 
   return <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
