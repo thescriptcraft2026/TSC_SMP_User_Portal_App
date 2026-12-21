@@ -198,6 +198,8 @@ export const createTestRegistrationAccount = createAsyncThunk(
       temp_id: number;
       password: string;
       confirm_password: string;
+      phone: string;
+      country_code: string;
     },
     { rejectWithValue },
   ) => {
@@ -623,8 +625,8 @@ const authSlice = createSlice({
       })
       .addCase(signup.fulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload.user;
-        state.token = action.payload.token;
+        state.user = action.payload?.user ?? action.payload?.data?.user ?? null;
+        state.token = action.payload?.token ?? action.payload?.data?.accessToken ?? null;
       })
       .addCase(signup.rejected, (state, action: any) => {
         state.loading = false;
@@ -637,8 +639,8 @@ const authSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload.user;
-        state.token = action.payload.token;
+        state.user = action.payload?.user ?? action.payload?.data?.user ?? null;
+        state.token = action.payload?.token ?? action.payload?.data?.accessToken ?? null;
       })
       .addCase(login.rejected, (state, action: any) => {
         state.loading = false;
@@ -651,8 +653,8 @@ const authSlice = createSlice({
       })
       .addCase(verifyOtp.fulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload.user;
-        state.token = action.payload.token;
+        state.user = action.payload?.user ?? action.payload?.data?.user ?? null;
+        state.token = action.payload?.token ?? action.payload?.data?.accessToken ?? null;
       })
       .addCase(verifyOtp.rejected, (state, action: any) => {
         state.loading = false;

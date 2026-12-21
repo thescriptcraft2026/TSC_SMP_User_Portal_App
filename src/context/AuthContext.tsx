@@ -29,7 +29,7 @@ const AuthContextProvider = ({ children }: any) => {
       console.log('User Response:', res?.data);
 
       if (res?.data) {
-        const user = res.data;
+        const user = res.data?.data ?? res.data;
         setUser(user);
       }
     } catch (err: any) {

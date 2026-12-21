@@ -71,6 +71,8 @@ export const createTestRegistrationAccountApi = async (data: {
   temp_id: number;
   password: string;
   confirm_password: string;
+  phone: string;
+  country_code: string;
 }) => {
   const res = await api.post('/newregistration/register/create', data);
   return res.data;

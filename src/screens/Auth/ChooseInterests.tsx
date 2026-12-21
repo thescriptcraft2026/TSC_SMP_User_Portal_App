@@ -303,50 +303,6 @@ const ChooseInterests = ({ navigation, route }: any) => {
                 onBack={prevStep}
               />
 
-              {/* Progress */}
-              <View style={styles.stepContainer}>
-                {[1, 2, 3].map(item => {
-                  const active = step >= item;
-
-                  return (
-                    <View key={item} style={styles.stepWrapper}>
-                      <View
-                        style={[
-                          styles.stepCircle,
-                          {
-                            backgroundColor: active
-                              ? themeColors.primary
-                              : 'transparent',
-                            borderColor: active ? themeColors.primary : '#ccc',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.stepText,
-                            { color: active ? '#fff' : '#999' },
-                          ]}
-                        >
-                          {item}
-                        </Text>
-                      </View>
-
-                      {item !== 3 && (
-                        <View
-                          style={[
-                            styles.stepLine,
-                            {
-                              backgroundColor:
-                                step > item ? themeColors.primary : '#ccc',
-                            },
-                          ]}
-                        />
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-
               <Animated.View
                 style={{
                   flex: 1,
@@ -613,38 +569,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     // textAlign: 'center',
     // marginBottom: 12,
-  },
-
-  stepContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    // marginVertical: 10,
-    marginBottom: 15,
-  },
-
-  stepWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  stepCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  stepText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
-  stepLine: {
-    width: 50,
-    height: 2,
   },
 
   bioInput: {

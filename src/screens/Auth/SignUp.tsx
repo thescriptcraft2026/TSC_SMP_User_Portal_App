@@ -587,10 +587,19 @@ const SignUp = ({ navigation }: any) => {
         return;
       }
 
+      const cleanedCode = (countryCode || '91').replace(/\D/g, '');
+      const rawDigits = (data.phone || '').replace(/\D/g, '');
+      const cleanedPhone =
+        cleanedCode === '91' && rawDigits.length > 10
+          ? rawDigits.slice(-10)
+          : rawDigits;
+
       const payload = {
         temp_id: registrationTempId,
         password: data.password,
         confirm_password: data.confirmPassword,
+        phone: cleanedPhone,
+        country_code: cleanedCode,
       };
 
       const res = await dispatch(createTestRegistrationAccount(payload)).unwrap();
@@ -637,14 +646,9 @@ const SignUp = ({ navigation }: any) => {
         return;
       }
 
-      if (!user?.bio?.trim()) {
-        navigation.replace('BioSetup');
-        return;
-      }
-
       reset('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
     } catch (error: any) {
       console.log('sign up', error);

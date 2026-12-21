@@ -109,15 +109,13 @@ const OtpVerification = ({ navigation, route }: any) => {
         });
 
         // ================= NAVIGATION =================
-
-        // Bio not completed
-        if (!userRes?.bio?.trim()) {
-          navigation.replace('BioSetup');
-          return;
-        }
+        const verifiedUser = userRes?.data || userRes;
 
         // Roles not completed
-        if (!userRes?.added_primary_roles || !userRes?.added_secondary_roles) {
+        if (
+          !verifiedUser?.added_primary_roles ||
+          !verifiedUser?.added_secondary_roles
+        ) {
           navigation.replace('RoleSetup');
           return;
         }

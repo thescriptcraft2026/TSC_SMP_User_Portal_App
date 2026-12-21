@@ -151,7 +151,6 @@ const SplashScreen = () => {
         const hasPrimary = user?.added_primary_roles === true;
         const hasSecondary = user?.added_secondary_roles === true;
         const hasUserName = user?.user_name;
-        const hasBio = !!user?.bio?.trim();
         const isPhoneVerified =
           user?.phone_verified === true ||
           user?.phone_verified === 1 ||
@@ -187,13 +186,6 @@ const SplashScreen = () => {
           await safeReset('Auth', {
             screen: 'RoleSetup',
             params: { step: 3 },
-          });
-          return;
-        }
-
-        if (!hasBio) {
-          await safeReset('Auth', {
-            screen: 'BioSetup',
           });
           return;
         }

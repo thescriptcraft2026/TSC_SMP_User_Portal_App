@@ -135,9 +135,7 @@ const Login = ({ navigation, route }: any) => {
         ? 'AddUserName'
         : user?.added_primary_roles !== true || user?.added_secondary_roles !== true
           ? 'RoleSetup'
-          : !user?.bio?.trim()
-            ? 'BioSetup'
-            : 'App',
+          : 'App',
     );
     setPendingUserId(getUserId(user));
     setPendingPhone(phone);
@@ -158,7 +156,7 @@ const Login = ({ navigation, route }: any) => {
       if (routeName === 'App') {
         resetRoot('App', {
           screen: 'BottomTab',
-          params: { screen: 'Feed' },
+          params: { screen: 'Home' },
         });
 
         const pendingUrl = getPendingDeepLink();
@@ -212,11 +210,6 @@ const Login = ({ navigation, route }: any) => {
       return;
     }
 
-    if (!user?.bio?.trim()) {
-      requestMobileVerification('BioSetup', user);
-      return;
-    }
-
     requestMobileVerification('App', user);
   };
 
@@ -232,9 +225,7 @@ const Login = ({ navigation, route }: any) => {
           ? 'AddUserName'
           : user.added_primary_roles !== true || user.added_secondary_roles !== true
             ? 'RoleSetup'
-            : !user.bio?.trim()
-              ? 'BioSetup'
-              : 'App';
+            : 'App';
       }
     } catch (error) {
       console.log('GET USER AFTER MOBILE VERIFICATION FAILED =>', error);
@@ -245,7 +236,7 @@ const Login = ({ navigation, route }: any) => {
     if (nextRoute === 'App') {
       resetRoot('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
 
       const pendingUrl = getPendingDeepLink();
@@ -376,7 +367,6 @@ const Login = ({ navigation, route }: any) => {
       const hasPrimary = user?.added_primary_roles === true;
       const hasSecondary = user?.added_secondary_roles === true;
       const hasUserName = !!user?.user_name;
-      const hasBio = !!user?.bio?.trim();
 
       if (!isPhoneVerified(user)) {
         routeAfterLogin(user);
@@ -401,14 +391,9 @@ const Login = ({ navigation, route }: any) => {
         return;
       }
 
-      if (!hasBio) {
-        resetRoot('Auth', { screen: 'BioSetup' });
-        return;
-      }
-
       resetRoot('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
 
       const pendingUrl = getPendingDeepLink();
@@ -489,7 +474,6 @@ const Login = ({ navigation, route }: any) => {
       const hasPrimary = user?.added_primary_roles === true;
       const hasSecondary = user?.added_secondary_roles === true;
       const hasUserName = !!user?.user_name;
-      const hasBio = !!user?.bio?.trim();
 
       if (!isPhoneVerified(user)) {
         routeAfterLogin(user);
@@ -514,14 +498,9 @@ const Login = ({ navigation, route }: any) => {
         return;
       }
 
-      if (!hasBio) {
-        resetRoot('Auth', { screen: 'BioSetup' });
-        return;
-      }
-
       resetRoot('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
 
       const pendingUrl = getPendingDeepLink();

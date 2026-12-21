@@ -181,10 +181,26 @@ const AuthStack = () => {
       <Stack.Screen name="OTP" component={OtpVerification} />
       <Stack.Screen name="ForgotPassword" component={ForgotPassword} />
       <Stack.Screen name="ResetPassword" component={ResetPassword} />
-      <Stack.Screen name="AddUserName" component={AddUserName} />
-      <Stack.Screen name="ChooseInterests" component={ChooseInterests} />
-      <Stack.Screen name="BioSetup" component={BioSetupScreen} />
-      <Stack.Screen name="RoleSetup" component={RoleSetupScreen} />
+      <Stack.Screen
+        name="AddUserName"
+        component={AddUserName}
+        options={{ gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="ChooseInterests"
+        component={ChooseInterests}
+        options={{ gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="BioSetup"
+        component={BioSetupScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="RoleSetup"
+        component={RoleSetupScreen}
+        options={{ gestureEnabled: false }}
+      />
     </Stack.Navigator>
   );
 };

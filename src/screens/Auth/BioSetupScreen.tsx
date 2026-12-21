@@ -88,7 +88,7 @@ const BioSetupScreen = ({ navigation, route }: any) => {
 
       reset('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
 
       const pendingUrl = getPendingDeepLink();
@@ -113,7 +113,7 @@ const BioSetupScreen = ({ navigation, route }: any) => {
     await dispatch(getUserThunk()).unwrap();
     reset('App', {
       screen: 'BottomTab',
-      params: { screen: 'Feed' },
+      params: { screen: 'Home' },
     });
 
     const pendingUrl = getPendingDeepLink();
@@ -139,50 +139,6 @@ const BioSetupScreen = ({ navigation, route }: any) => {
           <View style={{ flex: 1 }}>
             <View style={styles.innerContainer}>
               <AuthHeader title="Profile Setup" showBack={false} />
-
-              {/* Progress */}
-              <View style={styles.stepContainer}>
-                {[1, 2, 3].map(item => {
-                  const active = 1 >= item;
-
-                  return (
-                    <View key={item} style={styles.stepWrapper}>
-                      <View
-                        style={[
-                          styles.stepCircle,
-                          {
-                            backgroundColor: active
-                              ? themeColors.primary
-                              : 'transparent',
-                            borderColor: active ? themeColors.primary : '#ccc',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.stepText,
-                            { color: active ? '#fff' : '#999' },
-                          ]}
-                        >
-                          {item}
-                        </Text>
-                      </View>
-
-                      {item !== 3 && (
-                        <View
-                          style={[
-                            styles.stepLine,
-                            {
-                              backgroundColor:
-                                1 > item ? themeColors.primary : '#ccc',
-                            },
-                          ]}
-                        />
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
 
               <Animated.View
                 style={{
@@ -274,35 +230,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontFamily: Fonts.Bold,
+    marginTop: 10,
   },
   subTitle: {
     fontFamily: Fonts.Regular,
     fontSize: 16,
-  },
-  stepContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 15,
-  },
-  stepWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  stepCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  stepLine: {
-    width: 50,
-    height: 2,
   },
 });
