@@ -78,3 +78,21 @@ export const searchChatUsersApi = async (
 
   return res.data;
 };
+
+export const acceptChatRequestApi = async (chatId: string | number) => {
+  const res = await api.put(`/chat/${chatId}/accept`);
+  return res.data;
+};
+
+export const declineChatRequestApi = async (chatId: string | number) => {
+  const res = await api.put(`/chat/${chatId}/decline`);
+  return res.data;
+};
+
+export const blockUserFromChatApi = async (blockedUserId: number | string) => {
+  const res = await api.post('/profile/block-user', {
+    blocked_userid: Number(blockedUserId),
+    type: 'block',
+  });
+  return res.data;
+};

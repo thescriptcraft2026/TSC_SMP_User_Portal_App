@@ -22,7 +22,6 @@ import { formatTime } from '../../utils/date';
 import AppLoader from '../../components/Loader/AppLoader';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  createChatThunk,
   getAllChatUsersThunk,
   getSuggestionChatUsersThunk,
   searchChatUsersThunk,
@@ -92,19 +91,17 @@ const ChatListScreen = ({ navigation }: any) => {
     console.log('CHAT USER', item);
 
     try {
-      let chatId = item.id;
-
-      if (!chatId) {
-        const res = await dispatch(
-          createChatThunk(Number(item?.user_id)),
-        ).unwrap();
-
-        chatId = res.chat_id;
-      }
+      const existingChatId = !item?.isConnection
+        ? item?.id ?? item?.chat_id ?? null
+        : item?.chat_id ?? null;
 
       navigation.navigate('ChatRoom', {
-        chatId,
+        chatId: existingChatId,
+        isNewChat: !existingChatId,
+        chatStatus: item?.status ?? null,
+        requesterId: item?.requester_id ?? null,
         user: {
+          id: item?.user_id,
           userId: item?.user_id,
           name: item?.name,
           avatar: item?.avatar,
@@ -132,6 +129,11 @@ const ChatListScreen = ({ navigation }: any) => {
     const isUnavailable = item?.isBlocked || isDeleted;
 
     const CURRENT_USER_ID = user?.id;
+    const isIncomingPendingRequest =
+      !isConnection &&
+      item?.status === 'pending_approval' &&
+      item?.requester_id != null &&
+      String(item.requester_id) !== String(CURRENT_USER_ID);
     const getLastMessageText = (chat: any) => {
       const isMe = chat?.sender_id === CURRENT_USER_ID;
 
@@ -165,8 +167,9 @@ const ChatListScreen = ({ navigation }: any) => {
               : themeColors.card2,
             // opacity: isDeleted ? 0.6 : 1,
           },
+          isIncomingPendingRequest && styles.pendingRequestCard,
         ]}
-        onPress={() => handleStartChat(item)}
+        onPress={() => handleStartChat({ ...item, isConnection })}
       >
         {/* Avatar */}
         <View>
@@ -179,9 +182,16 @@ const ChatListScreen = ({ navigation }: any) => {
 
         {/* Info */}
         <View style={styles.chatInfo}>
-          <Text style={[styles.name, { color: textColor }]}>
-            {isDeleted ? 'Deleted User' : item.name}
-          </Text>
+          <View style={styles.nameHeaderRow}>
+            <Text style={[styles.name, { color: textColor, flexShrink: 1 }]} numberOfLines={1}>
+              {isDeleted ? 'Deleted User' : item.name}
+            </Text>
+            {isIncomingPendingRequest && (
+              <View style={styles.requestBadge}>
+                <Text style={styles.requestBadgeText}>Message Request</Text>
+              </View>
+            )}
+          </View>
 
           {!isDeleted && (
             item?.message ? (
@@ -213,7 +223,7 @@ const ChatListScreen = ({ navigation }: any) => {
         {showChatIcon && !isDeleted && (
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => handleStartChat(item)}
+            onPress={() => handleStartChat({ ...item, isConnection })}
           >
             <Chat size={18} color={themeColors.white} />
           </TouchableOpacity>
@@ -371,6 +381,29 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 16,
     marginBottom: 6,
+  },
+  pendingRequestCard: {
+    borderWidth: 1,
+    borderColor: 'rgba(255, 184, 0, 0.5)',
+    backgroundColor: 'rgba(255, 184, 0, 0.08)',
+  },
+  nameHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  requestBadge: {
+    backgroundColor: 'rgba(255, 184, 0, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 184, 0, 0.5)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  requestBadgeText: {
+    color: themeColors.primary,
+    fontSize: 10,
+    fontFamily: Fonts.Bold,
   },
 
   avatar: { width: 46, height: 46, borderRadius: 23 },
