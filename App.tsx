@@ -25,7 +25,15 @@ import {
   requestUserPermission,
 } from './src/services/notificationService';
 import { setPendingDeepLink } from './src/utils/deepLinkStore';
-import { handleDeepLink } from './src/utils/handleDeepLink';
+import {
+  extractAttributionFromUrl,
+  handleDeepLink,
+} from './src/utils/handleDeepLink';
+import {
+  checkDeferredAttributionOnce,
+  initLinkrunner,
+  resolveLinkrunnerDeeplink,
+} from './src/services/linkrunnerService';
 import { configureGoogleSignIn } from './src/services/googleAuthService';
 
 import UpdateModal from './src/components/Modals/UpdateModal';
@@ -106,13 +114,32 @@ const AppWrapper = () => {
     };
     initNotifications();
 
+    const processIncomingUrl = async (url: string, isColdStart: boolean) => {
+      if (!url) return;
+      await extractAttributionFromUrl(url);
+      const resolvedUrl = await resolveLinkrunnerDeeplink(url);
+      if (resolvedUrl && resolvedUrl !== url) {
+        await extractAttributionFromUrl(resolvedUrl);
+      }
+
+      if (isColdStart) {
+        setPendingDeepLink(resolvedUrl);
+      } else {
+        handleDeepLink(resolvedUrl);
+      }
+    };
+
+    initLinkrunner()
+      .then(() => checkDeferredAttributionOnce())
+      .catch(err => console.log('Linkrunner startup check error:', err));
+
     const subscription = Linking.addEventListener('url', ({ url }) => {
-      handleDeepLink(url);
+      processIncomingUrl(url, false);
     });
 
     Linking.getInitialURL().then(url => {
       if (url) {
-        setPendingDeepLink(url);
+        processIncomingUrl(url, true);
       }
     });
 

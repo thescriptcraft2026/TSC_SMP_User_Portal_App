@@ -38,8 +38,18 @@ import {
   verifyRegistrationPhoneOtp,
 } from '../../redux/slices/authSlice';
 import { useToast } from '../../components/Toast/ToastProvider';
+import {
+  clearPendingAttribution,
+  getPendingAttribution,
+  trackLinkrunnerSignup,
+} from '../../services/linkrunnerService';
 import api from '../../../Instance/Instance';
 import { reset } from '../../../navigationRef';
+import {
+  clearPendingDeepLink,
+  getPendingDeepLink,
+} from '../../utils/deepLinkStore';
+import { handleDeepLink } from '../../utils/handleDeepLink';
 
 type VerificationKind = 'email' | 'mobile';
 type VerificationStatus = 'idle' | 'sending' | 'sent' | 'verified';
@@ -174,10 +184,12 @@ const SignUp = ({ navigation }: any) => {
       setEmailOtpError('');
 
       try {
+        const { influencer } = await getPendingAttribution();
         const startRes = await dispatch(
           startRegistration({
             name: values.name.trim(),
             user_name: values.username.trim(),
+            ...(influencer ? { influencer_name: influencer } : {}),
           }),
         ).unwrap();
         const tempId = startRes?.data?.temp_id;
@@ -377,10 +389,12 @@ const SignUp = ({ navigation }: any) => {
             throw new Error('Complete full name, username and email first');
           }
 
+          const { influencer } = await getPendingAttribution();
           const startRes = await dispatch(
             startRegistration({
               name: values.name.trim(),
               user_name: values.username.trim(),
+              ...(influencer ? { influencer_name: influencer } : {}),
             }),
           ).unwrap();
 
@@ -631,6 +645,13 @@ const SignUp = ({ navigation }: any) => {
 
       const user = userRes?.data;
 
+      await trackLinkrunnerSignup({
+        id: user?.id,
+        email: user?.email,
+        name: user?.name,
+      });
+      await clearPendingAttribution();
+
       show({
         type: 'success',
         title: res?.message || 'Account created successfully',
@@ -650,6 +671,14 @@ const SignUp = ({ navigation }: any) => {
         screen: 'BottomTab',
         params: { screen: 'Home' },
       });
+
+      const pendingUrl = getPendingDeepLink();
+      if (pendingUrl) {
+        clearPendingDeepLink();
+        setTimeout(() => {
+          handleDeepLink(pendingUrl);
+        }, 400);
+      }
     } catch (error: any) {
       console.log('sign up', error);
       show({

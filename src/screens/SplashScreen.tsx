@@ -20,6 +20,7 @@ import { reset } from '../../navigationRef';
 import {
   clearPendingDeepLink,
   getPendingDeepLink,
+  hydratePendingDeepLink,
 } from '../utils/deepLinkStore';
 import { handleDeepLink } from '../utils/handleDeepLink';
 
@@ -63,14 +64,16 @@ const SplashScreen = () => {
     };
 
     const openPendingDeepLink = () => {
-      setTimeout(() => {
-        const url = getPendingDeepLink();
+      setTimeout(async () => {
+        const url = (await hydratePendingDeepLink()) || getPendingDeepLink();
         if (url) {
           clearPendingDeepLink();
           handleDeepLink(url);
         }
       }, 350);
     };
+
+    await hydratePendingDeepLink();
 
     const clearTokensAndGoToAuth = async () => {
       await AsyncStorage.multiRemove(['userAccessToken', 'userRefreshToken']);

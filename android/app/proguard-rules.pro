@@ -35,3 +35,10 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 -keep class com.facebook.react.bridge.** { *; }
 
+# -------------------------------------------------------------------
+# Linkrunner SDK
+# -------------------------------------------------------------------
+-keep public class io.linkrunner.** { *; }
+-dontwarn io.linkrunner.**
+-keepattributes *Annotation*, Signature
+

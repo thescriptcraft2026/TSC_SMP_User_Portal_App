@@ -117,7 +117,10 @@ export const sendRegistrationEmailOtp = createAsyncThunk(
 // Start test registration session
 export const startRegistration = createAsyncThunk(
   'auth/startRegistration',
-  async (data: { name: string; user_name: string }, { rejectWithValue }) => {
+  async (
+    data: { name: string; user_name: string; influencer_name?: string },
+    { rejectWithValue },
+  ) => {
     try {
       const res = await startRegistrationApi(data);
       return res;

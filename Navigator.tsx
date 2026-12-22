@@ -1,11 +1,7 @@
 import React from 'react';
-import { Linking } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { navigationRef, onNavigationReady, reset } from './navigationRef';
-import { setPendingDeepLink } from './src/utils/deepLinkStore';
-import { handleDeepLink } from './src/utils/handleDeepLink';
+import { navigationRef, onNavigationReady } from './navigationRef';
 import BottomTabs from './src/navigation/BottomTab';
 import SplashScreen from './src/screens/SplashScreen';
 import Login from './src/screens/Auth/Login';
@@ -76,54 +72,17 @@ const linking = {
     'https://thescriptcraft.com',
     'https://beta.thescriptcraft.com',
     'https://www.beta.thescriptcraft.com',
+    'https://thescriptcraft.app-link.co',
     'tsc://',
   ],
 
+  // App.tsx owns cold/warm Linking listeners + Linkrunner resolution so URLs run once.
   async getInitialURL() {
-    try {
-      const url = await Linking.getInitialURL();
-      if (!url) return null;
-
-      console.log('🔗 [linking.getInitialURL] Startup URL:', url);
-      setPendingDeepLink(url);
-
-      const token = await AsyncStorage.getItem('userAccessToken');
-      if (!token) {
-        console.log('🔗 [linking.getInitialURL] User is logged out. Delegating to Splash -> Auth');
-        return null;
-      }
-
-      console.log('🔗 [linking.getInitialURL] User has token. Delegating to Splash to validate session');
-      return null;
-    } catch (e) {
-      console.log('🔗 [linking.getInitialURL] Error:', e);
-      return null;
-    }
+    return null;
   },
 
-  subscribe(listener: (url: string) => void) {
-    const onReceiveURL = async ({ url }: { url: string }) => {
-      if (!url) return;
-      console.log('🔗 [linking.subscribe] URL received while app running:', url);
-
-      try {
-        const token = await AsyncStorage.getItem('userAccessToken');
-        if (!token) {
-          console.log('🔗 [linking.subscribe] User logged out. Saving link and navigating to Login');
-          setPendingDeepLink(url);
-          reset('Auth');
-          return;
-        }
-
-        handleDeepLink(url);
-      } catch (e) {
-        console.log('🔗 [linking.subscribe] Error:', e);
-        handleDeepLink(url);
-      }
-    };
-
-    const subscription = Linking.addEventListener('url', onReceiveURL);
-    return () => subscription.remove();
+  subscribe() {
+    return () => {};
   },
 
   config: {
