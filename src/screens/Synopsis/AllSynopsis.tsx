@@ -489,6 +489,7 @@ const AllSynopsis = () => {
                   bookmarked={bookmarkedIds.includes(item.id)}
                   onBookmark={() => handleBookmark(item.id)}
                   likes={likeCountMap[item.id] ?? item.likes_count}
+                  votes={item?.ratings_count ?? 0}
                   views={item?.views}
                   rating={item.avg_rating ?? '0'}
                   title={item?.title}

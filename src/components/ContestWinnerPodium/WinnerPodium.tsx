@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import FastImage from 'react-native-fast-image';
 import { Fonts } from '../../constants/Fonts';
 import Star from '../../assets/SVG/Star';
+import Vote from '../../assets/SVG/Vote';
 import { themeColors } from '../../theme/colors';
 import { formatCount } from '../../utils/date';
 
@@ -106,7 +107,7 @@ const WinnerPodium = ({
           gap: 4,
         }}
       >
-        <Star color={themeColors.primary} size={15} />
+        <Vote size={14} />
         <Text style={styles.score}>
           {formatCount(winner?.ratings_count ?? '--')}
         </Text>

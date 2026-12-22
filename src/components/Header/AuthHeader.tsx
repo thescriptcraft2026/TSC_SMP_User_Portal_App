@@ -167,20 +167,24 @@ const AuthHeader: React.FC<AuthHeaderProps> = ({
       if (dropdownType === 'submissionSort') {
         setGenreOptions([
           {
-            label: 'Most Rates',
+            label: 'Most Rated',
             value: 'rating',
           },
           {
-            label: 'Top Rated',
-            value: 'top_rated',
+            label: 'Top 50',
+            value: 'top_50',
           },
           {
-            label: 'Most Viewed',
-            value: 'top_views',
+            label: 'Top 100',
+            value: 'top_100',
           },
           {
-            label: 'Most Liked',
-            value: 'top_likes',
+            label: 'Newest to oldest',
+            value: 'newest',
+          },
+          {
+            label: 'Oldest to newest',
+            value: 'oldest',
           },
         ]);
 

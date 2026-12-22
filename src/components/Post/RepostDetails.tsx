@@ -381,6 +381,9 @@ const RepostDetails = () => {
                     return (
                         <PostCard
                             id={item.id}
+                            userId={item.user?.id || item.added_by}
+                            creator={item.user}
+                            user_name={item.user?.user_name}
                             userName={item.user?.name}
                             userAvatar={item.user?.profile_photo_path}
                             time={item.createdAt}

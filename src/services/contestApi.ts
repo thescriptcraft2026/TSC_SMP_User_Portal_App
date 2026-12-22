@@ -65,6 +65,22 @@ export const getAllParticipantByContestId = async (
   return res.data;
 };
 
+// Logged-in user's submissions for a specific contest
+export const getUserSubmissionsByContestId = async (contest_id: any) => {
+  const res = await api.get(`/contest/user-submissions/${contest_id}`);
+  return res.data;
+};
+
+export const extractUserSubmissions = (res: any): any[] => {
+  if (Array.isArray(res?.data?.submissions)) return res.data.submissions;
+  if (Array.isArray(res?.data?.data?.submissions)) return res.data.data.submissions;
+  if (Array.isArray(res?.submissions)) return res.submissions;
+  if (Array.isArray(res?.data?.data)) return res.data.data;
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res)) return res;
+  return [];
+};
+
 // Contest participate submissions
 export const participateApi = async (formData: any, contest_id: any) => {
   const res = await api.post(`contest/participant/${contest_id}`, formData, {

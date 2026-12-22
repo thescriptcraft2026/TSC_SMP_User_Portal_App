@@ -127,18 +127,25 @@ const OpportunityCard = ({ data, onPress }: Props) => {
               size={36}
             />
 
-            <View>
+            <View style={{ flexShrink: 1 }}>
               <Text style={[styles.companyName, { color: textPrimary }]}>
                 {data?.posted_user?.name || "Unknown"}
               </Text>
+              {!!(
+                data?.posted_user?.user_name || data?.posted_user?.username
+              ) && (
+                <Text style={[styles.timeText, { color: '#8E8E93' }]}>
+                  @{data?.posted_user?.user_name || data?.posted_user?.username}
+                </Text>
+              )}
               <Text style={[styles.timeText, { color: textSecondary }]}>
                 {getDisplayTime(data?.createdAt, data?.updatedAt)}
               </Text>
             </View>
-            <CreatorInlineActions creator={data?.posted_user} />
           </View>
           <StatusBadge status={status} />
         </View>
+        <CreatorInlineActions creator={data?.posted_user} />
 
         <View>
           {/* Title */}

@@ -86,6 +86,10 @@
             android:scheme="https"
             android:host="www.beta.thescriptcraft.com"/>
 
+        <data
+            android:scheme="https"
+            android:host="thescriptcraft.app-link.co"/>
+
       </intent-filter>
 
     </activity>

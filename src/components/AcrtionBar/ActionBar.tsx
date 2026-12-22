@@ -39,6 +39,7 @@ const ActionBar = ({
   style,
 }: Props) => {
   const isDark = true;
+  const isDense = items.length >= 5;
 
   const { likeScale, particleAnims, animateLike, animateParticles } =
     useLikeAnimation();
@@ -49,6 +50,11 @@ const ActionBar = ({
         styles.container,
 
         variant === 'floating' && styles.floatingContainer, // 👈 NEW
+
+        isDense &&
+          (variant === 'floating'
+            ? styles.floatingDenseContainer
+            : styles.denseContainer),
 
         {
           backgroundColor:
@@ -63,10 +69,11 @@ const ActionBar = ({
 
         return (
           <React.Fragment key={index}>
-            <View style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ flex: 1, alignItems: 'center', minWidth: 0 }}>
               <TouchableOpacity
                 style={[
                   styles.item,
+                  isDense && styles.denseItem,
                   {
                     opacity: item.disabled ? 0.5 : 1,
                   },
@@ -152,6 +159,9 @@ const ActionBar = ({
 
                 {item.label !== undefined && item.label !== null && (
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     style={[
                       styles.text,
                       { color: isDark ? themeColors.white : themeColors.black },
@@ -161,16 +171,21 @@ const ActionBar = ({
                   </Text>
                 )}
               </TouchableOpacity>
-              <Text
-                style={[
-                  styles.titleText,
-                  {
-                    color: isDark ? 'rgba(255,255,255,0.7)' : '#666',
-                  },
-                ]}
-              >
-                {item.title || ''}
-              </Text>
+              {!!item.title && (
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={[
+                    styles.titleText,
+                    {
+                      color: isDark ? 'rgba(255,255,255,0.72)' : '#666',
+                    },
+                  ]}
+                >
+                  {item.title}
+                </Text>
+              )}
             </View>
 
             {index !== items.length - 1 && <View style={styles.divider} />}
@@ -189,44 +204,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 10,
-    paddingVertical: 5,
+    paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 20,
     overflow: 'visible', // 🔥 ADD THIS
-    zIndex: 1,
+    zIndex: 10,
   },
 
   floatingContainer: {
-    position: 'absolute',
-    bottom: -20,
-    left: 40,
-    right: 40,
-    borderRadius: 25,
+    marginTop: -24,
+    marginHorizontal: 18,
+    borderRadius: 26,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    zIndex: 10,
+    elevation: 6,
   },
 
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
     overflow: 'visible', // 🔥 ADD THIS
+  },
+
+  denseContainer: {
+    paddingHorizontal: 6,
+  },
+
+  floatingDenseContainer: {
+    marginHorizontal: 14,
+    paddingHorizontal: 6,
+  },
+
+  denseItem: {
+    gap: 3,
   },
 
   text: {
     fontSize: 12,
-    fontFamily: Fonts.Regular,
+    fontFamily: Fonts.Bold,
   },
 
   titleText: {
     fontSize: 11,
-    // marginTop: 2,
+    marginTop: 2,
+    textAlign: 'center',
     fontFamily: Fonts.Regular,
   },
 
   divider: {
     width: 1,
-    height: 16,
+    height: 22,
     backgroundColor: 'rgba(150,150,150,0.3)',
   },
 });

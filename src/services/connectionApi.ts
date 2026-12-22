@@ -53,6 +53,13 @@ export const connectApi = async (reciverId: number) => {
   return res.data;
 };
 
+export const withdrawConnectionApi = async (connection_id: number) => {
+  const res = await api.put(`/connection/${connection_id}/withdraw`, {
+    status: 'withdrawn',
+  });
+  return res.data;
+};
+
 export const handleFollowApi = async (following_id: number) => {
   const res = await api.post('/follow', { following_id });
   // console.log('follow res', res);

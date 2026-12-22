@@ -47,6 +47,11 @@ import {
 } from '../../services/googleAuthService';
 import { signInWithApple } from '../../services/appleAuthService';
 import { getFcmToken } from '../../services/notificationService';
+import {
+  clearPendingAttribution,
+  getPendingAttribution,
+  trackLinkrunnerSignup,
+} from '../../services/linkrunnerService';
 
 import { Dimensions } from 'react-native';
 import { scaleSize, verticalScaleSize } from '../../utils/responsive';
@@ -135,9 +140,7 @@ const Login = ({ navigation, route }: any) => {
         ? 'AddUserName'
         : user?.added_primary_roles !== true || user?.added_secondary_roles !== true
           ? 'RoleSetup'
-          : !user?.bio?.trim()
-            ? 'BioSetup'
-            : 'App',
+          : 'App',
     );
     setPendingUserId(getUserId(user));
     setPendingPhone(phone);
@@ -158,7 +161,7 @@ const Login = ({ navigation, route }: any) => {
       if (routeName === 'App') {
         resetRoot('App', {
           screen: 'BottomTab',
-          params: { screen: 'Feed' },
+          params: { screen: 'Home' },
         });
 
         const pendingUrl = getPendingDeepLink();
@@ -212,11 +215,6 @@ const Login = ({ navigation, route }: any) => {
       return;
     }
 
-    if (!user?.bio?.trim()) {
-      requestMobileVerification('BioSetup', user);
-      return;
-    }
-
     requestMobileVerification('App', user);
   };
 
@@ -232,9 +230,7 @@ const Login = ({ navigation, route }: any) => {
           ? 'AddUserName'
           : user.added_primary_roles !== true || user.added_secondary_roles !== true
             ? 'RoleSetup'
-            : !user.bio?.trim()
-              ? 'BioSetup'
-              : 'App';
+            : 'App';
       }
     } catch (error) {
       console.log('GET USER AFTER MOBILE VERIFICATION FAILED =>', error);
@@ -245,7 +241,7 @@ const Login = ({ navigation, route }: any) => {
     if (nextRoute === 'App') {
       resetRoot('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
 
       const pendingUrl = getPendingDeepLink();
@@ -351,8 +347,12 @@ const Login = ({ navigation, route }: any) => {
       const idToken = await signInWithGoogle();
       console.log('Google Sign-In returned idToken, calling backend...');
 
+      const { influencer } = await getPendingAttribution();
       const res = await dispatch(
-        googleLogin({ id_token: idToken }),
+        googleLogin({
+          id_token: idToken,
+          ...(influencer ? { influencer_name: influencer } : {}),
+        }),
       ).unwrap();
 
       const accessToken = res?.data?.accessToken || res?.accessToken;
@@ -373,10 +373,16 @@ const Login = ({ navigation, route }: any) => {
       const profileRes = await dispatch(getUserThunk()).unwrap();
       const user = profileRes?.data || profileRes;
 
+      await trackLinkrunnerSignup({
+        id: user?.id,
+        email: user?.email,
+        name: user?.name,
+      });
+      await clearPendingAttribution();
+
       const hasPrimary = user?.added_primary_roles === true;
       const hasSecondary = user?.added_secondary_roles === true;
       const hasUserName = !!user?.user_name;
-      const hasBio = !!user?.bio?.trim();
 
       if (!isPhoneVerified(user)) {
         routeAfterLogin(user);
@@ -401,14 +407,9 @@ const Login = ({ navigation, route }: any) => {
         return;
       }
 
-      if (!hasBio) {
-        resetRoot('Auth', { screen: 'BioSetup' });
-        return;
-      }
-
       resetRoot('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
 
       const pendingUrl = getPendingDeepLink();
@@ -466,7 +467,13 @@ const Login = ({ navigation, route }: any) => {
       const applePayload = await signInWithApple();
       console.log('Apple Sign-In returned payload, calling backend...');
 
-      const res = await dispatch(appleLogin(applePayload)).unwrap();
+      const { influencer } = await getPendingAttribution();
+      const res = await dispatch(
+        appleLogin({
+          ...applePayload,
+          ...(influencer ? { influencer_name: influencer } : {}),
+        }),
+      ).unwrap();
 
       const accessToken = res?.data?.accessToken || res?.accessToken;
       const refreshToken = res?.data?.refreshToken || res?.refreshToken;
@@ -486,10 +493,16 @@ const Login = ({ navigation, route }: any) => {
       const profileRes = await dispatch(getUserThunk()).unwrap();
       const user = profileRes?.data || profileRes;
 
+      await trackLinkrunnerSignup({
+        id: user?.id,
+        email: user?.email,
+        name: user?.name,
+      });
+      await clearPendingAttribution();
+
       const hasPrimary = user?.added_primary_roles === true;
       const hasSecondary = user?.added_secondary_roles === true;
       const hasUserName = !!user?.user_name;
-      const hasBio = !!user?.bio?.trim();
 
       if (!isPhoneVerified(user)) {
         routeAfterLogin(user);
@@ -514,14 +527,9 @@ const Login = ({ navigation, route }: any) => {
         return;
       }
 
-      if (!hasBio) {
-        resetRoot('Auth', { screen: 'BioSetup' });
-        return;
-      }
-
       resetRoot('App', {
         screen: 'BottomTab',
-        params: { screen: 'Feed' },
+        params: { screen: 'Home' },
       });
 
       const pendingUrl = getPendingDeepLink();

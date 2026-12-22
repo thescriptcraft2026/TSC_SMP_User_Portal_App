@@ -31,6 +31,9 @@ import {
   actions,
 } from 'react-native-pell-rich-editor';
 
+const DEFAULT_CONTEST_DESCRIPTION =
+  'This is my entry for the contest. Watch, enjoy and share your support!';
+
 const TOOLBAR_ACTIONS = [
   actions.heading1,
 
@@ -125,7 +128,7 @@ const ParticipateNow = () => {
 
   const normalizeSubmissionPayload = (data: any) => {
     const trimmedTitle = data.title?.trim() || '';
-    const trimmedStory = data.story?.trim() || '';
+    const trimmedStory = data.story?.trim() || DEFAULT_CONTEST_DESCRIPTION;
     const trimmedLink = data.link?.trim() || '';
     const normalizedLink = trimmedLink
       ? trimmedLink.startsWith('http://') || trimmedLink.startsWith('https://')
@@ -356,35 +359,35 @@ const ParticipateNow = () => {
               { color: isDark ? themeColors.white : themeColors.black },
             ]}
           >
-            Description <Text style={{ color: 'red' }}>*</Text>
+            Description{' '}
+            <Text style={styles.optionalLabel}>(Optional)</Text>
           </Text>
 
           <Controller
             control={control}
             name="story"
             rules={{
-              required: 'Description is required',
               validate: (val: string) => {
                 const trimmed = val?.trim();
-                if (!trimmed) return 'Description is required';
-                if (trimmed.length < 20) return 'Description must be at least 20 characters';
+                if (!trimmed) return true;
                 if (trimmed.length > 2000) return 'Description cannot exceed 2000 characters';
                 return true;
               },
             }}
             render={({ field: { onChange, value } }) => (
               <FloatingInputTwo
-                label="Write description..."
+                placeholder={DEFAULT_CONTEST_DESCRIPTION}
+                placeholderTextColor="#aaa"
                 value={value}
                 onChangeText={onChange}
                 multiline
-                height={60}
+                height={76}
                 error={errors.story?.message}
                 showCharacterCount
-                minLength={20}
                 maxLength={2000}
                 showBottomText
-                bottomText="Minimum 20 characters"
+                bottomText="Optional"
+                autoCapitalize="sentences"
               />
             )}
           />
@@ -709,6 +712,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: Fonts.Bold,
     marginBottom: 10,
+  },
+
+  optionalLabel: {
+    fontSize: 13,
+    fontFamily: Fonts.Regular,
+    color: '#888',
   },
 
   errorText: {

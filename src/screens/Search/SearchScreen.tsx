@@ -591,6 +591,8 @@ const SearchScreen = ({ navigation, route }: any) => {
     return (
       <PostCard
         id={item?.id}
+        userId={item?.user?.id || item?.added_by}
+        creator={item?.user}
         userName={item?.user?.name}
         user_name={item?.user?.user_name}
         userAvatar={item?.user?.profile_photo_path}
@@ -785,25 +787,12 @@ const SearchScreen = ({ navigation, route }: any) => {
           <Text style={styles.username}>@{item?.user_name || 'unknown'}</Text>
         </View>
 
-        {item?.isConnected === 1 ? (
-          <TouchableOpacity
-            style={styles.chatBtn}
-            onPress={() => handleStartChat(item)}
-          >
-            <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={styles.followBtn}
-            onPress={() => {
-              navigation.navigate('Profile', {
-                username: item?.user_name,
-              });
-            }}
-          >
-            <Eye size={14} color={themeColors.white} />
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          style={styles.chatBtn}
+          onPress={() => handleStartChat(item)}
+        >
+          <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
+        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -827,6 +816,7 @@ const SearchScreen = ({ navigation, route }: any) => {
           })
         }
         likes={likeCountMap[item.id] ?? item.likes_count}
+        votes={item?.ratings_count ?? 0}
         views={item?.views}
         rating={item?.avg_rating ?? '0'}
         title={item?.title}
@@ -905,11 +895,13 @@ const SearchScreen = ({ navigation, route }: any) => {
           }
           ribbonText={item?.genre?.name}
           likes={likeCountMap[item.id] ?? item.likes_count}
+          votes={item?.ratings_count ?? 0}
           views={item?.views}
           rating={item?.avg_rating ?? '0'}
           title={item?.title}
           createdAt={item?.createdAt}
           author={item?.user?.name}
+          creator={item?.user}
           description={stripHtml(item?.story || item?.synopsis)}
           handleLike={(reaction?: ReactionType) =>
             handleLike({
@@ -946,8 +938,10 @@ const SearchScreen = ({ navigation, route }: any) => {
         avatar={item?.user?.profile_photo_path}
         name={item?.user?.name}
         user_name={item?.user?.user_name}
+        creator={item?.user}
         time={item?.createdAt}
         likes={likeCountMap[item?.id] ?? item?.likes_count}
+        votes={item?.ratings_count ?? 0}
         liked={likedIds.includes(item?.id)}
         views={item?.views}
         rating={item?.avg_rating}

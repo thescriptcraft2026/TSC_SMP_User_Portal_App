@@ -13,6 +13,7 @@ export const signupApi = async (data: any) => {
 export const startRegistrationApi = async (data: {
   name: string;
   user_name: string;
+  influencer_name?: string;
 }) => {
   const res = await api.post('/newregistration/register/start', data);
   return res.data;
@@ -71,6 +72,8 @@ export const createTestRegistrationAccountApi = async (data: {
   temp_id: number;
   password: string;
   confirm_password: string;
+  phone: string;
+  country_code: string;
 }) => {
   const res = await api.post('/newregistration/register/create', data);
   return res.data;
@@ -149,6 +152,7 @@ export const appleLoginApi = async (data: {
     given_name?: string | null;
     family_name?: string | null;
   } | null;
+  influencer_name?: string;
 }) => {
   const res = await api.post('/auth/apple-login', data);
   return res.data;

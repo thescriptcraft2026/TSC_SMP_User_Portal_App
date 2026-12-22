@@ -1,8 +1,10 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import {
+  acceptChatRequestApi,
   chatDeleteApi,
   chatEditApi,
   createChatApi,
+  declineChatRequestApi,
   getAllChatListApi,
   getChatMessagesApi,
   getSuggestionChatUsers,
@@ -15,17 +17,20 @@ interface ChatState {
   chatUsers: any[];
   suggestionUsers: any[]; // ✅ ADD
   chatId: number | null;
+  chatStatus: string | null;
+  requesterId: number | string | null;
   loading: boolean;
   error: string | null;
   page: any;
   hasMore: any;
   loadingMore: boolean;
-
 }
 
 const initialState: ChatState = {
   messages: [],
   chatId: null,
+  chatStatus: null,
+  requesterId: null,
   loading: false,
   error: null,
   page: 1,
@@ -72,7 +77,9 @@ export const getMessagesThunk = createAsyncThunk(
       console.log('✅ Messages API Response:', res);
 
       return {
-        data: res.data,
+        data: res.data || [],
+        chat_status: res.chat_status ?? res.status ?? null,
+        requester_id: res.requester_id ?? null,
         page,
       };
     } catch (err: any) {
@@ -126,6 +133,8 @@ export const getAllChatUsersThunk = createAsyncThunk(
         online: item.users?.is_online,
         user_id: item.user_id,
         user_name: item.users?.user_name,
+        status: item.status ?? item.chat_status ?? 'active',
+        requester_id: item.requester_id ?? null,
       }));
 
       return {
@@ -219,6 +228,30 @@ export const searchChatUsersThunk = createAsyncThunk(
   },
 );
 
+export const acceptChatRequestThunk = createAsyncThunk(
+  'chat/acceptRequest',
+  async (chatId: string | number, { rejectWithValue }) => {
+    try {
+      const res = await acceptChatRequestApi(chatId);
+      return { chatId, res };
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data);
+    }
+  },
+);
+
+export const declineChatRequestThunk = createAsyncThunk(
+  'chat/declineRequest',
+  async (chatId: string | number, { rejectWithValue }) => {
+    try {
+      const res = await declineChatRequestApi(chatId);
+      return { chatId, res };
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data);
+    }
+  },
+);
+
 const chatSlice = createSlice({
   name: 'chat',
   initialState,
@@ -293,6 +326,30 @@ const chatSlice = createSlice({
     clearChat: state => {
       state.messages = [];
       state.chatId = null;
+      state.chatStatus = null;
+      state.requesterId = null;
+    },
+
+    setChatRequestMeta: (state, action) => {
+      const { chatStatus, requesterId } = action.payload || {};
+      if (chatStatus !== undefined) {
+        state.chatStatus = chatStatus;
+      }
+      if (requesterId !== undefined) {
+        state.requesterId = requesterId;
+      }
+    },
+
+    removeOptimisticMessage: (state, action) => {
+      const tempId = String(action.payload);
+      state.messages = state.messages.filter(
+        m => String(m.id) !== tempId && String(m.tempId) !== tempId,
+      );
+    },
+
+    removeChatFromList: (state, action) => {
+      const targetId = String(action.payload);
+      state.chatUsers = state.chatUsers.filter(c => String(c.id) !== targetId);
     },
 
     updateChatListFromSocket: (state, action) => {
@@ -387,6 +444,13 @@ const chatSlice = createSlice({
           state.messages = [...state.messages, ...action.payload.data];
         }
 
+        if (action.payload.chat_status !== undefined && action.payload.chat_status !== null) {
+          state.chatStatus = action.payload.chat_status;
+        }
+        if (action.payload.requester_id !== undefined) {
+          state.requesterId = action.payload.requester_id;
+        }
+
         // ✅ update page
         state.page = action.payload.page;
 
@@ -478,6 +542,24 @@ const chatSlice = createSlice({
             deletedAt: new Date().toISOString(),
           };
         }
+      })
+
+      .addCase(acceptChatRequestThunk.fulfilled, (state, action) => {
+        const { chatId } = action.payload;
+        state.chatStatus = 'active';
+        state.requesterId = null;
+        state.chatUsers = state.chatUsers.map(c =>
+          String(c.id) === String(chatId)
+            ? { ...c, status: 'active', requester_id: null }
+            : c,
+        );
+      })
+
+      .addCase(declineChatRequestThunk.fulfilled, (state, action) => {
+        const { chatId } = action.payload;
+        state.chatUsers = state.chatUsers.filter(
+          c => String(c.id) !== String(chatId),
+        );
       });
   },
 });
@@ -485,6 +567,9 @@ const chatSlice = createSlice({
 export const {
   addMessage,
   clearChat,
+  setChatRequestMeta,
+  removeOptimisticMessage,
+  removeChatFromList,
   markMessagesSeen,
   updateChatListFromSocket,
   deleteLocalMessage,

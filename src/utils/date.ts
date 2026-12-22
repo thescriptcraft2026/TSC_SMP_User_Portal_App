@@ -40,7 +40,8 @@ export const formatTime = (time: string | number | Date) => {
 };
 
 export const formatCount = (count: number | string) => {
-  const num = Number(count);
+  const num = Number(count ?? 0);
+  if (!Number.isFinite(num) || num < 0) return '0';
 
   if (num >= 1000000) {
     const value = Math.floor((num / 1000000) * 10) / 10;

@@ -307,6 +307,7 @@ export const handleNotificationPress = (payload: any) => {
     const isChat =
       data.type === 'chat' ||
       data.type === 'chat_message' ||
+      data.type === 'message_request' ||
       Boolean(data.chat_id || data.roomId || data.room_id);
     const chatId = data.chat_id || data.roomId || data.room_id;
 

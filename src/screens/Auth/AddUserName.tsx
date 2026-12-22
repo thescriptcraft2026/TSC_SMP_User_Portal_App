@@ -130,10 +130,8 @@ const AddUserName = ({ navigation, route }: any) => {
         navigation.replace('RoleSetup');
       } else if (user?.added_secondary_roles !== true) {
         navigation.replace('RoleSetup', { step: 3 });
-      } else if (!user?.bio?.trim()) {
-        navigation.replace('BioSetup');
       } else {
-        resetRoot('App', { screen: 'BottomTab', params: { screen: 'Feed' } });
+        resetRoot('App', { screen: 'BottomTab', params: { screen: 'Home' } });
       }
     } catch (error: any) {
       console.log('USERNAME UPDATE ERROR => ', error);

@@ -32,10 +32,9 @@ import { themeColors } from '../../theme/colors';
 import GenreBadge from '../../components/Badges/GenreBadge';
 import RatingModal from '../../components/Modals/RatingModal';
 import User from '../../assets/SVG/User';
-import Chat from '../../assets/SVG/Chat';
-import UserPlus from '../../assets/SVG/UserPlus';
-import CheckTwo from '../../assets/SVG/CheckTwo';
 import BookIcon from '../../assets/SVG/Book';
+import Vote from '../../assets/SVG/Vote';
+import CreatorInlineActions from '../../components/CreatorInlineActions';
 import { useShare } from '../../hooks/useShare';
 import HeartActive from '../../assets/SVG/HeartActive';
 import ActionBar from '../../components/AcrtionBar/ActionBar';
@@ -49,7 +48,7 @@ import {
   updateRatingLocal,
 } from '../../redux/slices/bookSlice';
 import BookDetailsSkeleton from '../../components/skeleton/BookDetailsSkeleton';
-import { formatDate } from '../../utils/date';
+import { formatCount, formatDate } from '../../utils/date';
 import RenderHtml from 'react-native-render-html';
 import { useWindowDimensions } from 'react-native';
 import he from 'he';
@@ -60,7 +59,6 @@ import {
   wishlistAction,
 } from '../../redux/slices/actionSlice';
 import { useToast } from '../../components/Toast/ToastProvider';
-import { follow, unFollow } from '../../redux/slices/profileSlice';
 import ReportModal from '../../components/Modals/ReportModal';
 import CreatorConnectionModal from '../../components/Modals/CreatorConnectionModal';
 import { createReport, getReports } from '../../redux/slices/reportSlice';
@@ -103,18 +101,40 @@ const BookDetails = () => {
   );
   const { user: authUser } = useSelector((state: any) => state.auth);
 
-  const isOwnPost = useMemo(
-    () => authUser?.id === selectedBook?.user?.id,
-    [authUser?.id, selectedBook?.user?.id],
-  );
+  const normalizedAuthUser = authUser?.data ?? authUser?.user ?? authUser;
+  const isOwnPost = useMemo(() => {
+    const viewerId =
+      normalizedAuthUser?.id ??
+      normalizedAuthUser?.userId ??
+      normalizedAuthUser?.user_id;
+    const creatorId =
+      selectedBook?.user?.id ??
+      selectedBook?.user?.userId ??
+      selectedBook?.added_by;
+    if (
+      viewerId != null &&
+      creatorId != null &&
+      String(creatorId).trim() !== '' &&
+      String(creatorId) === String(viewerId)
+    ) {
+      return true;
+    }
+    const viewerUsername = String(
+      normalizedAuthUser?.user_name ?? normalizedAuthUser?.username ?? '',
+    )
+      .trim()
+      .toLowerCase();
+    const creatorUsername = String(
+      selectedBook?.user?.user_name ?? selectedBook?.user?.username ?? '',
+    )
+      .trim()
+      .toLowerCase();
+    return Boolean(viewerUsername && creatorUsername === viewerUsername);
+  }, [normalizedAuthUser, selectedBook?.user, selectedBook?.added_by]);
 
   useEffect(() => {
     setExpanded(false);
   }, [bookId]);
-
-  const isFollowing =
-    selectedBook?.user?.isFollowing === 1 ||
-    selectedBook?.user?.isFollowing === true;
 
   const backgroundColor = useMemo(
     () => (isDark ? themeColors.black : themeColors.appBackground),
@@ -286,37 +306,6 @@ const BookDetails = () => {
     const timer = setTimeout(() => setConnectionPromptVisible(true), 10000);
     return () => clearTimeout(timer);
   }, [bookId, loading, selectedBook?.user?.id, isOwnPost]);
-
-  // 🔥 FOLLOW
-  const handleFollow = async () => {
-    if (!selectedBook?.user?.id) return;
-
-    const action = isFollowing ? unFollow : follow;
-
-    const res = await dispatch(action(selectedBook.user.id)).unwrap();
-
-    await dispatch(getBookByIdThunk(selectedBook.id));
-
-    show({ type: 'success', title: res?.message });
-  };
-
-  const handleMessageCreator = async () => {
-    const creator = selectedBook?.user;
-    if (!creator?.id) return;
-
-    navigation.navigate('ChatRoom', {
-      chatId: creator?.chat_id || selectedBook?.chat_id || null,
-      isNewChat: !(creator?.chat_id || selectedBook?.chat_id),
-      user: {
-        id: creator.id,
-        userId: creator.id,
-        user_name: creator.user_name,
-        name: creator.name,
-        avatar: creator.profile_photo_path || creator.avatar,
-        is_online: creator.is_online,
-      },
-    });
-  };
 
   const { handleShare } = useShare({
     type: 'book',
@@ -503,30 +492,6 @@ const BookDetails = () => {
                   type={"Book"}
                 />
               </View>
-              {!isOwnPost && selectedBook?.user?.id && (
-                <View style={styles.imageActionStack}>
-                  <TouchableOpacity
-                    accessibilityLabel="Message creator"
-                    accessibilityRole="button"
-                    style={styles.imageActionButton}
-                    onPress={handleMessageCreator}
-                  >
-                    <Chat size={20} color={themeColors.white} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityLabel={isFollowing ? 'Following creator' : 'Follow creator'}
-                    accessibilityRole="button"
-                    style={styles.imageActionButton}
-                    onPress={handleFollow}
-                  >
-                    {isFollowing ? (
-                      <CheckTwo size={20} color={themeColors.primary} />
-                    ) : (
-                      <UserPlus size={20} color={themeColors.white} />
-                    )}
-                  </TouchableOpacity>
-                </View>
-              )}
 
               {/* TITLE SECTION */}
               <View style={styles.titleContainer}>
@@ -599,6 +564,10 @@ const BookDetails = () => {
                     </Text>
                   </TouchableOpacity>
                 </View>
+                <CreatorInlineActions
+                  creator={selectedBook?.user}
+                  onRefresh={() => dispatch(getBookByIdThunk(selectedBook.id))}
+                />
               </View>
             </View>
             <View style={styles.scroll}>
@@ -684,6 +653,23 @@ const BookDetails = () => {
                 }}
                 items={[
                   {
+                    icon: <Vote size={16} />,
+                    label: formatCount(selectedBook?.ratings_count ?? 0),
+                    title: 'Votes',
+                  },
+                  {
+                    icon: (
+                      <Star
+                        size={16}
+                        filled
+                        color={themeColors.primary}
+                        fillColor={themeColors.primary}
+                      />
+                    ),
+                    label: rating,
+                    title: 'Rating',
+                  },
+                  {
                     isLike: true,
 
                     liked:
@@ -693,14 +679,14 @@ const BookDetails = () => {
                       ? reactionMap[selectedBook?.id] ??
                       selectedBook?.emoji_type
                       : null,
-                    title: 'Like',
-                    icon: <Heart size={18} color={isDark ? '#fff' : '#000'} />,
+                    title: 'Likes',
+                    icon: <Heart size={16} color={isDark ? '#fff' : '#000'} />,
 
                     activeIcon: (
-                      <HeartActive size={18} color={themeColors.red} />
+                      <HeartActive size={16} color={themeColors.red} />
                     ),
 
-                    label: `${likeCount}`,
+                    label: formatCount(likeCount ?? 0),
 
                     onPress: () => {
                       if (!showReactions) {
@@ -719,18 +705,12 @@ const BookDetails = () => {
                     },
                   },
                   {
-                    icon: <EyeTwo size={22} color={isDark ? '#fff' : '#000'} />,
-                    label: selectedBook?.views ?? '0',
-                    title: 'View',
+                    icon: <EyeTwo size={19} color={isDark ? '#fff' : '#000'} />,
+                    label: formatCount(selectedBook?.views ?? 0),
+                    title: 'Views',
                   },
                   {
-                    icon: <Star size={18} color={themeColors.primary} rating={rating ? Number(rating) : 0}/>,
-                    label: rating,
-                    title: 'Rating',
-                  },
-                  {
-                    icon: <Share size={18} color={isDark ? '#fff' : '#000'} />,
-                    // label: 'Share',
+                    icon: <Share size={16} color={isDark ? '#fff' : '#000'} />,
                     title: 'Share',
                     onPress: handleShare,
                   },
@@ -902,6 +882,7 @@ const BookDetails = () => {
                           bookmarked={bookmarkedIds.includes(item?.id)}
                           onBookmark={() => handleBookmark(item?.id)}
                           likes={likeCountMap[item?.id] ?? item?.likes_count}
+                          votes={item?.ratings_count ?? 0}
                           views={item?.views}
                           rating={item?.avg_rating ?? '0'}
                           title={item?.title}
@@ -925,7 +906,7 @@ const BookDetails = () => {
                 {/* 🔥 BUTTON AT BOTTOM */}
                 <View style={styles.buttonContainer}>
                   <PrimaryButton
-                    title="Rate now"
+                    title="Vote Now"
                     onPress={() => setRatingVisible(true)}
                   />
                 </View>
@@ -1086,7 +1067,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 180,
+    height: 220,
     zIndex: 1,
   },
 
@@ -1096,26 +1077,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-  },
-
-  imageActionStack: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 106 : 86,
-    right: 16,
-    zIndex: 12,
-    alignItems: 'center',
-    gap: 8,
-  },
-
-  imageActionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(20,20,20,0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
   },
 
   contestBadge: {

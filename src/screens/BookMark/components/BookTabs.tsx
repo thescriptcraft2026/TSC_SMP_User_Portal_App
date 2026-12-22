@@ -252,6 +252,7 @@ const BookTabs = () => {
                   likeCountMap[item?.synopsis?.id] ??
                   item?.synopsis?.likes_count
                 }
+                votes={item?.synopsis?.ratings_count ?? 0}
                 views={item?.synopsis?.views}
                 rating={item?.synopsis?.avg_rating ?? '0'}
                 title={item?.synopsis?.title}

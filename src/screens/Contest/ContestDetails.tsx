@@ -60,8 +60,13 @@ import {
   getContestStatus,
   hasContestExpired,
   hasContestStarted,
+  navigateToContestEntry,
 } from '../../utils/contest';
 import { getMyBookContestSubmission } from '../../services/bookApi';
+import {
+  extractUserSubmissions,
+  getUserSubmissionsByContestId,
+} from '../../services/contestApi';
 
 // Face to Fame is explicitly open to all eligible users; it must not depend
 // on a user's optional creator-role assignments.
@@ -104,7 +109,13 @@ const ContestDetails = () => {
 
   const user = useSelector((state: any) => state.auth?.user);
   const [hasBookSubmission, setHasBookSubmission] = useState(false);
+  const [mySubmissions, setMySubmissions] = useState<any[]>([]);
   const [timeTick, setTimeTick] = useState(0);
+  const [winnersPageSize, setWinnersPageSize] = useState(25);
+
+  useEffect(() => {
+    setWinnersPageSize(25);
+  }, [contestId]);
 
   const isParticipated = contestStatusData?.isParticipated ?? false;
   const isWishlisted = contestStatusData?.isWishlisted ?? false;
@@ -247,8 +258,20 @@ const ContestDetails = () => {
 
         if (!isBook) {
           if (active) setHasBookSubmission(false);
+          if (hasContestStarted(contest?.start_date)) {
+            try {
+              const subsRes = await getUserSubmissionsByContestId(contestId);
+              if (active) setMySubmissions(extractUserSubmissions(subsRes));
+            } catch {
+              if (active) setMySubmissions([]);
+            }
+          } else if (active) {
+            setMySubmissions([]);
+          }
           return;
         }
+
+        if (active) setMySubmissions([]);
 
         try {
           const submission = await getMyBookContestSubmission(contestId);
@@ -268,16 +291,51 @@ const ContestDetails = () => {
       return () => {
         active = false;
       };
-    }, [contestId]),
+    }, [contestId, user?.id]),
   );
+
+  const leaderboardLimit = selectedContest?.leaderboard_limit ?? 100;
+  const minLeaderboardVotes = selectedContest?.min_leaderboard_votes ?? 25;
 
   const leaderboardData = useMemo(
     () =>
       (selectedContest?.top_five_submissions || [])
-        .filter((item: any) => Number(item?.ratings_count) > 100)
-        .slice(0, 150),
-    [selectedContest?.top_five_submissions],
+        .filter(
+          (item: any) => Number(item?.ratings_count ?? 0) >= minLeaderboardVotes,
+        )
+        .slice(0, leaderboardLimit),
+    [selectedContest?.top_five_submissions, minLeaderboardVotes, leaderboardLimit],
   );
+
+  const handleViewMySubmissions = () => {
+    if (isUpcoming) {
+      show({
+        type: 'error',
+        title: 'Submissions will be available once the contest starts.',
+      });
+      return;
+    }
+
+    if (isBookContest) {
+      navigation.navigate('BookContestSubmissions', {
+        contestId: selectedContest?.id || contestId,
+        id: selectedContest?.id || contestId,
+        contest: selectedContest,
+        contestTitle: selectedContest?.title,
+        startDate: selectedContest?.start_date,
+        mySubmissionsOnly: true,
+      });
+      return;
+    }
+
+    navigation.navigate('ViewAllSubmissions', {
+      contestId: selectedContest?.id || contestId,
+      startDate: selectedContest?.start_date,
+      contest: selectedContest,
+      initialMySubmissions: mySubmissions,
+      initialMySubmissionsOnly: true,
+    });
+  };
 
   const handleViewSubmissions = async () => {
     if (isUpcoming) {
@@ -316,7 +374,11 @@ const ContestDetails = () => {
 
     try {
       const res = await dispatch(
-        getParticipantsByContestId(selectedContest?.id),
+        getParticipantsByContestId({
+          contest_id: selectedContest?.id,
+          page: 1,
+          sort_by: 'rating',
+        }),
       ).unwrap();
       navigation.navigate('ViewAllSubmissions', {
         participants: res?.data || res || [],
@@ -392,13 +454,16 @@ const ContestDetails = () => {
   });
 
   const winners = [...(selectedContest?.winners || [])].sort(
-    (a, b) => Number(a?.winning_position) - Number(b?.winning_position),
+    (a, b) =>
+      Number(a?.winning_position ?? 999999) -
+      Number(b?.winning_position ?? 999999),
   );
 
   const first = winners.find(item => Number(item?.winning_position) === 1);
   const second = winners.find(item => Number(item?.winning_position) === 2);
   const third = winners.find(item => Number(item?.winning_position) === 3);
   const others = winners.filter(item => Number(item?.winning_position) > 3);
+  const visibleWinners = winners.slice(0, winnersPageSize);
 
   const showViewSubmissions =
     !isUpcoming &&
@@ -455,7 +520,9 @@ const ContestDetails = () => {
         overScrollMode="auto"
         scrollEventThrottle={16}
         contentContainerStyle={{
-          paddingBottom: insets.bottom + 100,
+          paddingBottom:
+            insets.bottom +
+            (!selectedContest?.publish_winners && !isExpired ? 150 : 100),
         }}
       >
         <View style={[styles.imageWrapper, { height: bannerHeight }]}>
@@ -640,11 +707,23 @@ const ContestDetails = () => {
           >
             <View style={{ flex: 1 }}>
               {showViewSubmissions ? (
-                <PrimaryButton
-                  title="View Submissions"
-                  onPress={handleViewSubmissions}
-                  marginTop={10}
-                />
+                <View style={{ gap: 8, marginTop: 10 }}>
+                  <PrimaryButton
+                    title={
+                      mySubmissions.length > 1
+                        ? 'View My Submissions'
+                        : 'View My Submission'
+                    }
+                    onPress={handleViewMySubmissions}
+                    variant="outline"
+                    marginTop={0}
+                  />
+                  <PrimaryButton
+                    title="View Submissions"
+                    onPress={handleViewSubmissions}
+                    marginTop={0}
+                  />
+                </View>
               ) : (
                 <PrimaryButton
                   title={
@@ -870,7 +949,8 @@ const ContestDetails = () => {
           )}
 
           {selectedContest?.publish_winners === true
-            ? selectedContest?.winners?.length > 0 && (
+            ? winners.length > 0 &&
+              (winners.length <= 5 ? (
                 <View
                   style={[
                     styles.section,
@@ -889,13 +969,69 @@ const ContestDetails = () => {
                     third={third}
                     others={others}
                     onWinnerPress={winner =>
-                      navigation.navigate('ParticipateDetails', {
-                        id: winner.id,
-                      })
+                      navigateToContestEntry(navigation, winner, isBookContest)
                     }
                   />
                 </View>
-              )
+              ) : (
+                <View style={styles.section}>
+                  <View style={styles.headerWrapper}>
+                    <Image
+                      source={require('../../assets/images/trophy.2c38b3d7.png')}
+                      style={styles.leaderboardTrophy}
+                      accessibilityIgnoresInvertColors
+                      accessible={false}
+                    />
+                    <Text
+                      style={[
+                        styles.sectionTitle,
+                        {
+                          color: isDark ? themeColors.white : themeColors.black,
+                        },
+                      ]}
+                    >
+                      Contest Winners
+                    </Text>
+                    <Image
+                      source={require('../../assets/images/trophy.2c38b3d7.png')}
+                      style={styles.leaderboardTrophy}
+                      accessibilityIgnoresInvertColors
+                      accessible={false}
+                    />
+                  </View>
+
+                  <FlatList
+                    data={visibleWinners}
+                    scrollEnabled={false}
+                    initialNumToRender={25}
+                    maxToRenderPerBatch={25}
+                    windowSize={5}
+                    keyExtractor={(item: any, index: number) =>
+                      `${item?.id ?? index}-${index}`
+                    }
+                    renderItem={({ item, index }: any) => (
+                      <ParticipantCard
+                        item={item}
+                        index={index}
+                        showRankDelta={false}
+                        rankOverride={item?.winning_position || index + 1}
+                        onPress={() =>
+                          navigateToContestEntry(navigation, item, isBookContest)
+                        }
+                      />
+                    )}
+                  />
+
+                  {winners.length > visibleWinners.length && (
+                    <PrimaryButton
+                      title={`Show more (${winners.length - visibleWinners.length} remaining)`}
+                      variant="outline"
+                      onPress={() => setWinnersPageSize(prev => prev + 25)}
+                      style={{ marginTop: 8 }}
+                    />
+                  )}
+                </View>
+              ))
             : !isUpcoming && (
                 <View style={[styles.section]}>
                   <View style={styles.headerWrapper}>
@@ -913,7 +1049,7 @@ const ContestDetails = () => {
                         },
                       ]}
                     >
-                      Top 150 Leaderboard
+                      {`Top ${leaderboardLimit} Leaderboard`}
                     </Text>
                     <Image
                       source={require('../../assets/images/trophy.2c38b3d7.png')}
@@ -927,7 +1063,9 @@ const ContestDetails = () => {
                     data={leaderboardData}
                     ListEmptyComponent={
                       <Text style={styles.leaderboardEmpty}>
-                        No reels have more than 100 votes yet.
+                        {minLeaderboardVotes === 0
+                          ? 'No submissions yet.'
+                          : `No entries have at least ${minLeaderboardVotes} votes yet.`}
                       </Text>
                     }
                     scrollEnabled={false}
@@ -942,9 +1080,7 @@ const ContestDetails = () => {
                         item={item}
                         index={index}
                         onPress={() =>
-                          navigation.navigate('ParticipateDetails', {
-                            id: item?.id, // ✅ FULL DATA
-                          })
+                          navigateToContestEntry(navigation, item, isBookContest)
                         }
                       />
                     )}
@@ -965,10 +1101,23 @@ const ContestDetails = () => {
           ]}
         >
           <PrimaryButton
+            title={
+              mySubmissions.length > 1
+                ? 'View My Submissions'
+                : 'View My Submission'
+            }
+            onPress={handleViewMySubmissions}
+            style={{ opacity: isUpcoming ? 0.5 : 1 }}
+            variant="outline"
+            marginTop={0}
+            disabled={isUpcoming}
+          />
+          <PrimaryButton
             title="View Submissions"
             onPress={handleViewSubmissions}
-            style={{ flex: 1, opacity: isUpcoming ? 0.5 : 1 }}
+            style={{ opacity: isUpcoming ? 0.5 : 1 }}
             variant="outline"
+            marginTop={0}
             disabled={isUpcoming}
           />
         </View>
@@ -1189,8 +1338,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    flexDirection: 'row',
-    gap: 10,
+    flexDirection: 'column',
+    gap: 8,
+    paddingTop: 10,
     paddingHorizontal: 16,
     backgroundColor: themeColors.black,
   },

@@ -9,7 +9,7 @@ import {
 import FastImage from 'react-native-fast-image';
 import { Fonts } from '../../constants/Fonts';
 import WinnerPodium from './WinnerPodium';
-import Star from '../../assets/SVG/Star';
+import Vote from '../../assets/SVG/Vote';
 import { formatCount } from '../../utils/date';
 import { themeColors } from '../../theme/colors';
 import Avatar from '../Avatar/Avatar';
@@ -112,7 +112,7 @@ const ContestWinnerPodium = ({
                   </Text>
 
                   <View style={styles.ratingRow}>
-                    <Star color={themeColors.primary} size={14} />
+                    <Vote size={14} />
 
                     <Text style={styles.rating}>
                       {formatCount(item?.ratings_count ?? 0)}

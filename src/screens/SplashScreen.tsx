@@ -20,6 +20,7 @@ import { reset } from '../../navigationRef';
 import {
   clearPendingDeepLink,
   getPendingDeepLink,
+  hydratePendingDeepLink,
 } from '../utils/deepLinkStore';
 import { handleDeepLink } from '../utils/handleDeepLink';
 
@@ -63,14 +64,16 @@ const SplashScreen = () => {
     };
 
     const openPendingDeepLink = () => {
-      setTimeout(() => {
-        const url = getPendingDeepLink();
+      setTimeout(async () => {
+        const url = (await hydratePendingDeepLink()) || getPendingDeepLink();
         if (url) {
           clearPendingDeepLink();
           handleDeepLink(url);
         }
       }, 350);
     };
+
+    await hydratePendingDeepLink();
 
     const clearTokensAndGoToAuth = async () => {
       await AsyncStorage.multiRemove(['userAccessToken', 'userRefreshToken']);
@@ -151,7 +154,6 @@ const SplashScreen = () => {
         const hasPrimary = user?.added_primary_roles === true;
         const hasSecondary = user?.added_secondary_roles === true;
         const hasUserName = user?.user_name;
-        const hasBio = !!user?.bio?.trim();
         const isPhoneVerified =
           user?.phone_verified === true ||
           user?.phone_verified === 1 ||
@@ -187,13 +189,6 @@ const SplashScreen = () => {
           await safeReset('Auth', {
             screen: 'RoleSetup',
             params: { step: 3 },
-          });
-          return;
-        }
-
-        if (!hasBio) {
-          await safeReset('Auth', {
-            screen: 'BioSetup',
           });
           return;
         }

@@ -6,18 +6,19 @@ import React, {
   useState,
 } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
+  Alert,
+  Animated,
   FlatList,
-  TextInput,
-  TouchableOpacity,
-  useColorScheme,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
-  Animated,
   StatusBar,
-  Keyboard,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  useColorScheme,
 } from 'react-native';
 
 import {
@@ -36,14 +37,20 @@ import Attach from '../../assets/SVG/Attach';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSocket } from '../../context/SocketContext';
 import {
+  acceptChatRequestThunk,
   addMessage,
   clearChat,
+  declineChatRequestThunk,
   deleteMessageThunk,
   editLocalMessage,
   editMessageThunk,
-  getMessagesThunk,
   getAllChatUsersThunk,
+  getMessagesThunk,
+  removeChatFromList,
+  removeOptimisticMessage,
+  setChatRequestMeta,
 } from '../../redux/slices/chatSlice';
+import { blockUserFromChatApi } from '../../services/chatApi';
 import api from '../../../Instance/Instance';
 import ChatHeader from './components/ChatHeader';
 import { formatTime } from '../../utils/date';
@@ -83,14 +90,56 @@ const ChatRoomScreen = () => {
   const route = useRoute<any>();
   const { show } = useToast();
 
-  const { chatId, user: initialUser } = route.params || {};
-  console.log('userrrrrr', initialUser);
+  const {
+    chatId: routeChatId,
+    user: initialUser,
+    chatStatus: routeChatStatus,
+    requesterId: routeRequesterId,
+  } = route.params || {};
+  const [activeChatId, setActiveChatId] = useState<any>(routeChatId || null);
+  const [requestActionLoading, setRequestActionLoading] = useState(false);
 
-  const { messages, chatUsers } = useSelector((state: any) => state.chat);
+  const {
+    messages,
+    chatUsers,
+    chatStatus: storeChatStatus,
+    requesterId: storeRequesterId,
+  } = useSelector((state: any) => state.chat);
   const { user: authUser } = useSelector((state: any) => state.auth);
   const myId = authUser?.id;
 
+  const chatId = activeChatId;
+  const effectiveChatStatus = storeChatStatus ?? routeChatStatus ?? 'active';
+  const effectiveRequesterId =
+    storeRequesterId !== undefined && storeChatStatus !== null
+      ? storeRequesterId
+      : (routeRequesterId ?? null);
+  const isPendingApproval = effectiveChatStatus === 'pending_approval';
+  const isSenderWaiting =
+    isPendingApproval &&
+    effectiveRequesterId != null &&
+    String(effectiveRequesterId) === String(myId);
+  const isReceiverRequest =
+    isPendingApproval &&
+    effectiveRequesterId != null &&
+    String(effectiveRequesterId) !== String(myId);
+
   const [activeUser, setActiveUser] = useState<any>(initialUser || null);
+
+  useEffect(() => {
+    setActiveChatId(routeChatId || null);
+  }, [routeChatId]);
+
+  useEffect(() => {
+    if (routeChatStatus) {
+      dispatch(
+        setChatRequestMeta({
+          chatStatus: routeChatStatus,
+          requesterId: routeRequesterId ?? null,
+        }),
+      );
+    }
+  }, [routeChatId, routeChatStatus, routeRequesterId, dispatch]);
 
   useEffect(() => {
     if (initialUser) {
@@ -204,16 +253,20 @@ const ChatRoomScreen = () => {
 
   useFocusEffect(
     React.useCallback(() => {
-      if (!chatId) return;
+      if (!routeChatId) {
+        dispatch(clearChat());
+        return () => {
+          dispatch(clearChat());
+        };
+      }
 
       dispatch(clearChat());
-
-      dispatch(getMessagesThunk({ chatId, page: 1 }));
+      dispatch(getMessagesThunk({ chatId: routeChatId, page: 1 }));
 
       return () => {
         dispatch(clearChat());
       };
-    }, [chatId]),
+    }, [routeChatId, dispatch]),
   );
 
   /* ---------------- SOCKET LISTENER ---------------- */
@@ -251,7 +304,11 @@ const ChatRoomScreen = () => {
 
   /* ---------------- SEND MESSAGE ---------------- */
 
-  const isChatDisabled = !!(activeUser?.isBlocked || activeUser?.isDeleted);
+  const isChatDisabled = !!(
+    activeUser?.isBlocked ||
+    activeUser?.isDeleted ||
+    isPendingApproval
+  );
 
   const handleTyping = useCallback(() => {
     const targetUserId = activeUser?.userId || activeUser?.id;
@@ -365,6 +422,7 @@ const ChatRoomScreen = () => {
       });
     }
 
+    const sentText = text;
     setText('');
     setSelectedFile(null); // ✅ clear after send
 
@@ -373,16 +431,142 @@ const ChatRoomScreen = () => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
+      const payloadData = res?.data?.data ?? res?.data ?? {};
+      const resolvedChatId =
+        payloadData?.chat_id ?? res?.data?.chat_id ?? chatId ?? null;
+      const resolvedStatus =
+        payloadData?.chat_status ??
+        payloadData?.status ??
+        res?.data?.chat_status ??
+        res?.data?.status;
+      const resolvedRequesterId =
+        payloadData?.requester_id ?? res?.data?.requester_id;
+
+      if (!chatId && resolvedChatId) {
+        setActiveChatId(resolvedChatId);
+      }
+
+      if (resolvedStatus) {
+        dispatch(
+          setChatRequestMeta({
+            chatStatus: resolvedStatus,
+            requesterId: resolvedRequesterId ?? null,
+          }),
+        );
+      }
+
       dispatch(
         addMessage({
-          ...res.data.data,
+          ...payloadData,
+          chat_id: resolvedChatId,
           tempId,
           status: 'sent',
         }),
       );
-    } catch (error) {
+    } catch (error: any) {
       console.log('Send failed', error);
+      dispatch(removeOptimisticMessage(tempId));
+      setText(sentText);
+
+      const statusCode = error?.response?.status;
+      const errorMsg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Unable to send message';
+
+      if (statusCode === 403) {
+        dispatch(
+          setChatRequestMeta({
+            chatStatus: 'pending_approval',
+            requesterId: myId ?? null,
+          }),
+        );
+      }
+
+      show({
+        type: 'error',
+        title: errorMsg,
+      });
     }
+  };
+
+  const navigateBackToChatList = () => {
+    dispatch(getAllChatUsersThunk({ page: 1, limit: 20 }));
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('Chats');
+    }
+  };
+
+  const handleAcceptRequest = async () => {
+    if (!chatId || requestActionLoading) return;
+    setRequestActionLoading(true);
+    try {
+      await dispatch(acceptChatRequestThunk(chatId)).unwrap();
+      show({ type: 'success', title: 'Message request accepted' });
+      dispatch(getAllChatUsersThunk({ page: 1, limit: 20 }));
+    } catch (error: any) {
+      show({
+        type: 'error',
+        title: error?.message || 'Failed to accept message request',
+      });
+    } finally {
+      setRequestActionLoading(false);
+    }
+  };
+
+  const handleDeclineRequest = async () => {
+    if (!chatId || requestActionLoading) return;
+    setRequestActionLoading(true);
+    try {
+      await dispatch(declineChatRequestThunk(chatId)).unwrap();
+      dispatch(removeChatFromList(chatId));
+      show({ type: 'success', title: 'Message request deleted' });
+      navigateBackToChatList();
+    } catch (error: any) {
+      show({
+        type: 'error',
+        title: error?.message || 'Failed to delete message request',
+      });
+    } finally {
+      setRequestActionLoading(false);
+    }
+  };
+
+  const handleBlockRequest = () => {
+    if (!chatId || !receiverId || requestActionLoading) return;
+    Alert.alert(
+      'Block User',
+      `Block ${activeUser?.name || 'this user'} and remove this message request?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block',
+          style: 'destructive',
+          onPress: async () => {
+            setRequestActionLoading(true);
+            try {
+              await blockUserFromChatApi(receiverId);
+              await dispatch(declineChatRequestThunk(chatId)).unwrap().catch(() => {});
+              dispatch(removeChatFromList(chatId));
+              show({ type: 'success', title: 'User blocked' });
+              navigateBackToChatList();
+            } catch (error: any) {
+              show({
+                type: 'error',
+                title:
+                  error?.response?.data?.message ||
+                  error?.message ||
+                  'Failed to block user',
+              });
+            } finally {
+              setRequestActionLoading(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const isOtherTyping = useMemo(() => {
@@ -460,6 +644,7 @@ const ChatRoomScreen = () => {
       onEndReachedCalledDuringMomentum.current ||
       loading ||
       !hasMore ||
+      !chatId ||
       messages.length === 0
     )
       return;
@@ -879,74 +1064,117 @@ const ChatRoomScreen = () => {
           )}
           {/* ✅ TYPING INDICATOR */}
           {isOtherTyping && <TypingIndicator />}
-          {/* ✅ BLOCKED MESSAGE */}
-          <View
-            style={[
-              styles.inputBar
-            ]}
-          >
-            <TouchableOpacity
-              disabled={isChatDisabled}
-              style={{
-                marginRight: 8,
-                opacity: isChatDisabled ? 0.5 : 1
-              }}
-              onPress={pickImage}
-            >
-              <Image
-                size={22}
-                color={isDark ? themeColors.white : themeColors.black}
+
+          {isSenderWaiting ? (
+            <View style={styles.pendingBanner}>
+              <Ionicons
+                name="time-outline"
+                size={18}
+                color={themeColors.primary}
               />
-            </TouchableOpacity>
-
-            <TextInput
-              multiline
-              editable={!isChatDisabled}
-              value={text}
-              placeholder={
-                activeUser?.isDeleted
-                  ? 'You cannot message a deleted user'
-                  : activeUser?.isBlocked
-                    ? 'You cannot message this user'
-                    : 'Type a message...'
-              }
-              placeholderTextColor="#888"
-              onChangeText={handleMessageChange}
-              onContentSizeChange={e => {
-                setInputHeight(
-                  Math.min(120, Math.max(40, e.nativeEvent.contentSize.height)),
-                );
-              }}
-              style={[
-                styles.input,
-                {
-                  minHeight: 40,
-                  maxHeight: 120,
-                  textAlignVertical: 'top',
-                  color: isDark ? '#fff' : '#000',
-                  backgroundColor: isDark ? '#1e1e1e' : themeColors.white,
-                  opacity: isChatDisabled ? 0.7 : 1,
-                },
-              ]}
-            />
-
-            <Animated.View
-              style={{
-                transform: [{ scale: sendAnim }],
-                opacity: activeUser?.isBlocked ? 0.5 : 1,
-              }}
-            >
+              <Text style={styles.pendingBannerText}>
+                Waiting for {activeUser?.name || 'this user'} to accept your
+                message request before sending more messages.
+              </Text>
+            </View>
+          ) : isReceiverRequest ? (
+            <View style={styles.requestBar}>
+              <Text style={styles.requestTitle}>Message Request</Text>
+              <Text style={styles.requestSubtitle}>
+                {activeUser?.name || 'This user'} wants to send you a message.
+              </Text>
+              <View style={styles.requestActions}>
+                <TouchableOpacity
+                  disabled={requestActionLoading}
+                  onPress={handleAcceptRequest}
+                  style={[styles.requestBtn, styles.acceptBtn]}
+                >
+                  <Text style={styles.acceptBtnText}>Accept</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={requestActionLoading}
+                  onPress={handleDeclineRequest}
+                  style={[styles.requestBtn, styles.deleteBtn]}
+                >
+                  <Text style={styles.deleteBtnText}>Delete</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={requestActionLoading}
+                  onPress={handleBlockRequest}
+                  style={[styles.requestBtn, styles.blockBtn]}
+                >
+                  <Text style={styles.blockBtnText}>Block</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            <View style={[styles.inputBar]}>
               <TouchableOpacity
                 disabled={isChatDisabled}
-                style={[styles.sendBtn, {
-                  opacity: isChatDisabled ? 0.5 : 1
-                }]}
-                onPress={sendMessage}
+                style={{
+                  marginRight: 8,
+                  opacity: isChatDisabled ? 0.5 : 1,
+                }}
+                onPress={pickImage}
               >
-                <Ionicons name="send" size={20} color="#fff" />
+                <Image
+                  size={22}
+                  color={isDark ? themeColors.white : themeColors.black}
+                />
               </TouchableOpacity>
-            </Animated.View>
-          </View>
+
+              <TextInput
+                multiline
+                editable={!isChatDisabled}
+                value={text}
+                placeholder={
+                  activeUser?.isDeleted
+                    ? 'You cannot message a deleted user'
+                    : activeUser?.isBlocked
+                      ? 'You cannot message this user'
+                      : 'Type a message...'
+                }
+                placeholderTextColor="#888"
+                onChangeText={handleMessageChange}
+                onContentSizeChange={e => {
+                  setInputHeight(
+                    Math.min(120, Math.max(40, e.nativeEvent.contentSize.height)),
+                  );
+                }}
+                style={[
+                  styles.input,
+                  {
+                    minHeight: 40,
+                    maxHeight: 120,
+                    textAlignVertical: 'top',
+                    color: isDark ? '#fff' : '#000',
+                    backgroundColor: isDark ? '#1e1e1e' : themeColors.white,
+                    opacity: isChatDisabled ? 0.7 : 1,
+                  },
+                ]}
+              />
+
+              <Animated.View
+                style={{
+                  transform: [{ scale: sendAnim }],
+                  opacity: activeUser?.isBlocked ? 0.5 : 1,
+                }}
+              >
+                <TouchableOpacity
+                  disabled={isChatDisabled}
+                  style={[
+                    styles.sendBtn,
+                    {
+                      opacity: isChatDisabled ? 0.5 : 1,
+                    },
+                  ]}
+                  onPress={sendMessage}
+                >
+                  <Ionicons name="send" size={20} color="#fff" />
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
+          )}
         </View>
       </KeyboardAvoidingView>
 
@@ -1224,5 +1452,94 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontFamily: Fonts.Bold,
     marginLeft: 10,
+  },
+
+  pendingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderTopWidth: 0.5,
+    borderTopColor: themeColors.border,
+    backgroundColor: '#16161A',
+  },
+
+  pendingBannerText: {
+    flex: 1,
+    color: '#D1D5DB',
+    fontSize: 13,
+    fontFamily: Fonts.Medium,
+    lineHeight: 18,
+  },
+
+  requestBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderTopWidth: 0.5,
+    borderTopColor: themeColors.border,
+    backgroundColor: '#16161A',
+  },
+
+  requestTitle: {
+    color: themeColors.primary,
+    fontSize: 14,
+    fontFamily: Fonts.Bold,
+  },
+
+  requestSubtitle: {
+    color: '#D1D5DB',
+    fontSize: 12,
+    fontFamily: Fonts.Regular,
+    marginTop: 2,
+    marginBottom: 12,
+  },
+
+  requestActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+
+  requestBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  acceptBtn: {
+    backgroundColor: themeColors.primary,
+  },
+
+  acceptBtnText: {
+    color: themeColors.black,
+    fontSize: 13,
+    fontFamily: Fonts.Bold,
+  },
+
+  deleteBtn: {
+    backgroundColor: '#27272A',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+
+  deleteBtnText: {
+    color: themeColors.white,
+    fontSize: 13,
+    fontFamily: Fonts.SemiBold,
+  },
+
+  blockBtn: {
+    backgroundColor: 'rgba(239,68,68,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.45)',
+  },
+
+  blockBtnText: {
+    color: '#EF4444',
+    fontSize: 13,
+    fontFamily: Fonts.Bold,
   },
 });

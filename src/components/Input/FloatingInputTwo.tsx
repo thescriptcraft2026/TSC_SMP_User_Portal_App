@@ -18,7 +18,9 @@ import { themeColors } from '../../theme/colors';
 import { Fonts } from '../../constants/Fonts';
 
 type Props = {
-  label: string;
+  label?: string;
+  placeholder?: string;
+  placeholderTextColor?: string;
   value: string;
   onChangeText?: (t: string) => void;
   error?: string;
@@ -37,10 +39,13 @@ type Props = {
   bottomText?: string;
   bottomTextStyle?: any;
   enableMentions?: boolean;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
 };
 
 const FloatingInputTwo = ({
-  label,
+  label = '',
+  placeholder,
+  placeholderTextColor = '#aaa',
   value,
   onChangeText,
   error,
@@ -59,10 +64,12 @@ const FloatingInputTwo = ({
   bottomText = '',
   bottomTextStyle,
   enableMentions = false,
+  autoCapitalize = 'none',
 }: Props) => {
   const isDark = true;
   const [focused, setFocused] = useState(false);
   const [hidePassword, setHidePassword] = useState(secureTextEntry);
+  const hasStaticPlaceholder = Boolean(placeholder && !label);
 
   const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
   const shakeAnim = useRef(new Animated.Value(0)).current;
@@ -187,24 +194,32 @@ const FloatingInputTwo = ({
             backgroundColor: finalBackgroundColor,
             borderColor,
             justifyContent: multiline ? 'flex-start' : 'center',
-            paddingTop: multiline ? (Platform.OS === 'ios' ? 20 : 16) : 12,
-            paddingBottom: multiline ? 10 : 0,
+            paddingTop: multiline
+              ? hasStaticPlaceholder
+                ? 12
+                : Platform.OS === 'ios'
+                  ? 20
+                  : 16
+              : 12,
+            paddingBottom: multiline ? (hasStaticPlaceholder ? 12 : 10) : 0,
             transform: [{ translateX: shakeAnim }],
           },
         ]}
       >
-        <Animated.Text
-          style={[
-            labelStyle,
-            styles.label,
-            {
-              backgroundColor: finalLabelBg,
-              color: labelColor, // Dynamic color based on floated state
-            },
-          ]}
-        >
-          {label}
-        </Animated.Text>
+        {!!label && (
+          <Animated.Text
+            style={[
+              labelStyle,
+              styles.label,
+              {
+                backgroundColor: finalLabelBg,
+                color: labelColor, // Dynamic color based on floated state
+              },
+            ]}
+          >
+            {label}
+          </Animated.Text>
+        )}
 
         {/* INPUT + ICON ROW */}
         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
@@ -239,6 +254,8 @@ const FloatingInputTwo = ({
             {/* Real Input */}
             <TextInput
               value={value}
+              placeholder={hasStaticPlaceholder ? placeholder : undefined}
+              placeholderTextColor={placeholderTextColor}
               onChangeText={onChangeText}
               multiline={multiline}
               onContentSizeChange={handleContentSizeChange}
@@ -250,8 +267,17 @@ const FloatingInputTwo = ({
                   color: themeColors.white,
                   minHeight: multiline ? height : undefined,
                   height: multiline ? undefined : height,
-                  paddingTop: Platform.OS === 'android' ? 4 : 0,
-                  paddingBottom: multiline ? 8 : 0,
+                  marginTop: hasStaticPlaceholder
+                    ? 0
+                    : Platform.OS === 'ios'
+                      ? -10
+                      : 0,
+                  paddingTop: hasStaticPlaceholder
+                    ? 0
+                    : Platform.OS === 'android'
+                      ? 4
+                      : 0,
+                  paddingBottom: multiline ? (hasStaticPlaceholder ? 0 : 8) : 0,
                 },
               ]}
               selectionColor={themeColors.primary}
@@ -260,7 +286,7 @@ const FloatingInputTwo = ({
               keyboardType={keyboardType}
               editable={editable}
               maxLength={maxLength}
-              autoCapitalize="none"
+              autoCapitalize={autoCapitalize}
               scrollEnabled={false}
             />
           </View>
@@ -292,7 +318,7 @@ const FloatingInputTwo = ({
           }}
         >
           {(value || '').length}
-          {minLength ? `/${maxLength}` : ''}
+          {maxLength ? `/${maxLength}` : ''}
         </Text>
       )}
 

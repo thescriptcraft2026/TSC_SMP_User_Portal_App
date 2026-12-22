@@ -110,6 +110,7 @@ const BookTab = ({ data = [], loadMore, isLoading = false, hasMore = true }: Pro
                 })
               }
               likes={currentLikes}
+              votes={item?.ratings_count ?? 0}
               views={item?.views}
               rating={item?.avg_rating ?? '0'}
               title={item?.title}

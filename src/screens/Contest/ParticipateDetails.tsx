@@ -21,6 +21,7 @@ import AuthHeader from '../../components/Header/AuthHeader';
 import FastImage from 'react-native-fast-image';
 import Heart from '../../assets/SVG/Heart';
 import Star from '../../assets/SVG/Star';
+import Vote from '../../assets/SVG/Vote';
 import { Fonts } from '../../constants/Fonts';
 import PrimaryButton from '../../components/Buttons/PrimaryButton';
 import LinearGradient from 'react-native-linear-gradient';
@@ -272,7 +273,8 @@ const ParticipateDetails = () => {
           }}
         >
           {/* IMAGE */}
-          <View style={[styles.imageWrapper, { height: bannerHeight }]}>
+          <View style={styles.bannerOuter}>
+            <View style={[styles.imageWrapper, { height: bannerHeight }]}>
             {/* AMBIENT BLURRED BACKDROP */}
             <Image
               source={
@@ -349,6 +351,7 @@ const ParticipateDetails = () => {
                 }}
               />
             </View>
+            </View>
 
             {showReactions && !votingClosed && (
               <View
@@ -421,6 +424,27 @@ const ParticipateDetails = () => {
               backgroundColor={isDark ? themeColors.card : themeColors.white}
               items={[
                 {
+                  icon: <Vote size={18} />,
+                  label: formatCount(
+                    selectedParticipant?.ratings_count
+                      ? String(selectedParticipant?.ratings_count)
+                      : '0',
+                  ),
+                  title: 'Votes',
+                },
+                {
+                  icon: (
+                    <Star
+                      size={18}
+                      filled
+                      color={themeColors.primary}
+                      fillColor={themeColors.primary}
+                    />
+                  ),
+                  label: formatCount(rating),
+                  title: 'Rating',
+                },
+                {
                   isLike: true,
                   disabled: votingClosed,
                   liked:
@@ -430,7 +454,7 @@ const ParticipateDetails = () => {
 
                   emoji_type: likedIds.includes(selectedParticipant?.id)
                     ? reactionMap[selectedParticipant?.id] ??
-                    selectedParticipant?.emoji_type
+                      selectedParticipant?.emoji_type
                     : null,
 
                   icon: <Heart size={18} color={isDark ? '#fff' : '#000'} />,
@@ -462,20 +486,6 @@ const ParticipateDetails = () => {
                   icon: <EyeTwo size={22} color={isDark ? '#fff' : '#000'} />,
                   label: formatCount(String(selectedParticipant?.views || 0)),
                   title: 'Views',
-                },
-                {
-                  icon: <Star size={18} color={themeColors.primary} rating={rating ? Number(rating) : 0}/>,
-                  label: formatCount(rating),
-                  title: 'Ratings',
-                },
-                {
-                  icon: <Star size={18} color={themeColors.primary} />,
-                  label: formatCount(
-                    selectedParticipant?.ratings_count
-                      ? String(selectedParticipant?.ratings_count)
-                      : '0',
-                  ),
-                  title: 'Total Rated',
                 },
               ]}
             />
@@ -576,37 +586,47 @@ const ParticipateDetails = () => {
                   Posted By
                 </Text>
               </View>
-              <View style={styles.companyRow}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    navigation.navigate('Profile', {
-                      username:
+              <View>
+                <View style={styles.companyRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      navigation.navigate('Profile', {
+                        username:
+                          selectedParticipant?.user?.user_name ||
+                          selectedParticipant?.user?.id ||
+                          selectedParticipant?.user?.userId,
+                      });
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <Avatar
+                      uri={selectedParticipant?.user?.profile_photo_path}
+                      name={selectedParticipant?.user?.name}
+                      size={36}
+                    />
+                    <View>
+                      <Text style={[styles.companyName, { color: textPrimary }]}>
+                        {selectedParticipant?.user?.name}
+                      </Text>
+                      {!!(
                         selectedParticipant?.user?.user_name ||
-                        selectedParticipant?.user?.id ||
-                        selectedParticipant?.user?.userId,
-                    });
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 10,
-                  }}
-                >
-                  <Avatar
-                    uri={selectedParticipant?.user?.profile_photo_path}
-                    name={selectedParticipant?.user?.name}
-                    size={36}
-                  />
-                  <View>
-                    <Text style={[styles.companyName, { color: textPrimary }]}>
-                      {selectedParticipant?.user?.name}
-                    </Text>
-                    <Text style={[styles.postedOn, { color: textPrimary }]}>
-                      {formatDate(selectedParticipant?.createdAt)}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
+                        selectedParticipant?.user?.username
+                      ) && (
+                        <Text style={{ color: '#8E8E93', fontSize: 12 }}>
+                          @{selectedParticipant?.user?.user_name || selectedParticipant?.user?.username}
+                        </Text>
+                      )}
+                      <Text style={[styles.postedOn, { color: textPrimary }]}>
+                        {formatDate(selectedParticipant?.createdAt)}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
                 <CreatorInlineActions creator={selectedParticipant?.user} />
               </View>
             </View>
@@ -623,7 +643,7 @@ const ParticipateDetails = () => {
           ]}
         >
           <PrimaryButton
-            title={votingClosed ? 'Voting Closed' : 'Rate Now'}
+            title={votingClosed ? 'Voting Closed' : 'Vote Now'}
             disabled={votingClosed}
             style={{ flex: 1 }}
             onPress={() => {
@@ -657,6 +677,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1, // 🔥 IMPORTANT
     paddingBottom: 100
+  },
+
+  bannerOuter: {
+    position: 'relative',
+    overflow: 'visible',
   },
 
   imageWrapper: {
@@ -728,7 +753,7 @@ const styles = StyleSheet.create({
 
   contentContainer: {
     flex: 1, // 🔥 REQUIRED
-    marginTop: 30,
+    marginTop: 18,
     paddingHorizontal: 16,
   },
 

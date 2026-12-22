@@ -767,6 +767,19 @@ const SingleOpportunityDetails = () => {
                       <Text style={[styles.companyName, { color: textPrimary }]}>
                         {selectedOpportunity?.posted_user?.name}
                       </Text>
+                      {!!(
+                        selectedOpportunity?.posted_user?.user_name ||
+                        selectedOpportunity?.posted_user?.username
+                      ) && (
+                        <Text
+                          style={[
+                            styles.companyNameTwo,
+                            { color: '#8E8E93', fontSize: 12 },
+                          ]}
+                        >
+                          @{selectedOpportunity?.posted_user?.user_name || selectedOpportunity?.posted_user?.username}
+                        </Text>
+                      )}
                       <Text
                         style={[
                           styles.companyNameTwo,
@@ -777,10 +790,6 @@ const SingleOpportunityDetails = () => {
                       </Text>
                     </View>
                   </TouchableOpacity>
-                  <CreatorInlineActions
-                    creator={selectedOpportunity?.posted_user}
-                    onRefresh={() => dispatch(getOpportunityDetailsByIdThunk(selectedOpportunity?.id))}
-                  />
                   <View
                     style={{
                       flexDirection: 'row',
@@ -811,6 +820,14 @@ const SingleOpportunityDetails = () => {
                     </TouchableOpacity>
                   </View>
                 </View>
+                <CreatorInlineActions
+                  creator={selectedOpportunity?.posted_user}
+                  onRefresh={() =>
+                    dispatch(
+                      getOpportunityDetailsByIdThunk(selectedOpportunity?.id),
+                    )
+                  }
+                />
               </View>
             )}
           </View>

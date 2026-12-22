@@ -114,6 +114,7 @@ const NotificationScreen = () => {
 
     opp: item?.opp,
     synopsis: item?.synopsis,
+    chatId: item?.chat_id ?? item?.chatId ?? item?.meta?.chat_id ?? null,
   }));
 
   // ✅ GROUP BY DATE
@@ -324,6 +325,25 @@ const NotificationScreen = () => {
         navigation.navigate('RepostDetails', {
           postId: item?.synopsisId,
         });
+        break;
+
+      case 'message_request':
+        if (item?.chatId) {
+          navigation.navigate('ChatRoom', {
+            chatId: String(item.chatId),
+            chatStatus: 'pending_approval',
+            requesterId: item?.otherId ?? item?.userId,
+            user: {
+              userId: item?.otherId ?? item?.userId,
+              id: item?.otherId ?? item?.userId,
+              name: item?.user || 'User',
+              user_name: item?.user_name || '',
+              avatar: item?.avatar || null,
+            },
+          });
+        } else {
+          navigation.navigate('Chats');
+        }
         break;
 
       default:

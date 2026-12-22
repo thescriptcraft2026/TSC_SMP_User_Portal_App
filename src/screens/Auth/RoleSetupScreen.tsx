@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,6 +13,7 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
   StatusBar,
+  BackHandler,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@react-native-vector-icons/feather';
@@ -31,6 +32,8 @@ import {
 } from '../../redux/slices/authSlice';
 import { useToast } from '../../components/Toast/ToastProvider';
 import { reset } from '../../../navigationRef';
+import { clearPendingDeepLink, getPendingDeepLink } from '../../utils/deepLinkStore';
+import { handleDeepLink } from '../../utils/handleDeepLink';
 
 const RoleSetupScreen = ({ navigation, route }: any) => {
   const initialStep = route?.params?.step;
@@ -57,14 +60,14 @@ const RoleSetupScreen = ({ navigation, route }: any) => {
     user,
   } = useSelector((state: any) => state.auth);
 
-  const animateStep = () => {
+  const animateStep = useCallback(() => {
     slideAnim.setValue(50);
     Animated.timing(slideAnim, {
       toValue: 0,
       duration: 250,
       useNativeDriver: true,
     }).start();
-  };
+  }, [slideAnim]);
 
   useEffect(() => {
     if (suggestedPrimary?.length) {
@@ -135,8 +138,67 @@ const RoleSetupScreen = ({ navigation, route }: any) => {
   };
 
   const prevStep = () => {
+    if (step <= 2) return;
     setStep((prev: any) => prev - 1);
     animateStep();
+  };
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step > 2) {
+        setStep((prev: any) => prev - 1);
+        animateStep();
+      }
+      return true;
+    });
+
+    return () => sub.remove();
+  }, [step, animateStep]);
+
+  const goToHome = useCallback(() => {
+    reset('App', {
+      screen: 'BottomTab',
+      params: { screen: 'Home' },
+    });
+
+    const pendingUrl = getPendingDeepLink();
+    if (pendingUrl) {
+      clearPendingDeepLink();
+      setTimeout(() => {
+        handleDeepLink(pendingUrl);
+      }, 400);
+    }
+  }, []);
+
+  const submitSecondaryRoles = async (skip = false) => {
+    try {
+      const rolesToSave = skip
+        ? []
+        : selectedSecondary.filter(id => !selectedPrimary.includes(id));
+
+      await dispatch(
+        updateSecondaryRoles({
+          roles: rolesToSave,
+          other_roles: [],
+        }),
+      ).unwrap();
+
+      await dispatch(getUserThunk()).unwrap();
+
+      if (!skip) {
+        show({
+          type: 'success',
+          title: 'Roles updated!',
+        });
+      }
+
+      goToHome();
+    } catch (error: any) {
+      show({
+        type: 'error',
+        title: error,
+      });
+    }
   };
 
   const nextStep = async () => {
@@ -167,29 +229,13 @@ const RoleSetupScreen = ({ navigation, route }: any) => {
       }
 
       if (step === 3) {
-        if (selectedSecondary.length > 0) {
-          await dispatch(
-            updateSecondaryRoles({
-              roles: selectedSecondary,
-              other_roles: [],
-            }),
-          ).unwrap();
-        }
-
-        await dispatch(getUserThunk()).unwrap();
-
-        show({
-          type: 'success',
-          title: 'Roles updated!',
-        });
-
-        navigation.replace('BioSetup');
+        await submitSecondaryRoles(false);
         return;
       }
     } catch (error: any) {
       show({
         type: 'error',
-        title:error
+        title: error,
       });
     }
   };
@@ -212,8 +258,8 @@ const RoleSetupScreen = ({ navigation, route }: any) => {
       return;
     }
 
-    navigation.replace('BioSetup');
-  }, [initialStep, user]);
+    goToHome();
+  }, [initialStep, user, goToHome]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: bgColor }]}>
@@ -230,53 +276,9 @@ const RoleSetupScreen = ({ navigation, route }: any) => {
             <View style={styles.innerContainer}>
               <AuthHeader
                 title="Profile Setup"
-                showBack={true}
+                showBack={step > 2}
                 onBack={prevStep}
               />
-
-              {/* Progress */}
-              <View style={styles.stepContainer}>
-                {[1, 2, 3].map(item => {
-                  const active = step >= item;
-
-                  return (
-                    <View key={item} style={styles.stepWrapper}>
-                      <View
-                        style={[
-                          styles.stepCircle,
-                          {
-                            backgroundColor: active
-                              ? themeColors.primary
-                              : 'transparent',
-                            borderColor: active ? themeColors.primary : '#ccc',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.stepText,
-                            { color: active ? '#fff' : '#999' },
-                          ]}
-                        >
-                          {item}
-                        </Text>
-                      </View>
-
-                      {item !== 3 && (
-                        <View
-                          style={[
-                            styles.stepLine,
-                            {
-                              backgroundColor:
-                                step > item ? themeColors.primary : '#ccc',
-                            },
-                          ]}
-                        />
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
 
               <Animated.View
                 style={{
@@ -348,14 +350,31 @@ const RoleSetupScreen = ({ navigation, route }: any) => {
             </View>
 
             <View style={{ paddingBottom: insets.bottom + 12 }}>
-              <PrimaryButton
-                title={
-                  loading ? 'Confirming...' : step === 3 ? 'Finish' : 'Confirm'
-                }
-                disabled={loading}
-                onPress={nextStep}
-                loading={loading}
-              />
+              {step === 3 ? (
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <PrimaryButton
+                    title="Skip"
+                    variant="outline"
+                    disabled={loading}
+                    onPress={() => submitSecondaryRoles(true)}
+                    style={{ flex: 1 }}
+                  />
+                  <PrimaryButton
+                    title={loading ? 'Confirming...' : 'Finish'}
+                    disabled={loading}
+                    onPress={nextStep}
+                    loading={loading}
+                    style={{ flex: 2 }}
+                  />
+                </View>
+              ) : (
+                <PrimaryButton
+                  title={loading ? 'Confirming...' : 'Confirm'}
+                  disabled={loading}
+                  onPress={nextStep}
+                  loading={loading}
+                />
+              )}
             </View>
           </View>
         </TouchableWithoutFeedback>
@@ -468,36 +487,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontFamily: Fonts.Bold,
+    marginTop: 10,
   },
   subTitle: {
     fontFamily: Fonts.Regular,
     fontSize: 16,
-  },
-  stepContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 15,
-  },
-  stepWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  stepCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  stepLine: {
-    width: 50,
-    height: 2,
   },
   chipsContainer: {
     flexDirection: 'row',

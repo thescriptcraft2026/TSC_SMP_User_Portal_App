@@ -38,6 +38,7 @@ type MediaType = {
 };
 export type Props = {
   id: string;
+  userId?: string | number;
   userName: string;
   user_name?: string;
   creator?: any;
@@ -90,6 +91,7 @@ const CHARS_PER_STEP = CHARS_PER_LINE * LINES_PER_STEP; // 450
 const PostCard = React.memo(
   ({
     id,
+    userId,
     userName,
     user_name,
     creator,
@@ -536,28 +538,34 @@ const PostCard = React.memo(
                     <Avatar uri={userAvatar} name={userName} size={35} />
                   </TouchableOpacity>
                   <View style={styles.userRow}>
-                    <TouchableOpacity
-                      style={styles.userInfo}
-                      onPress={onProfilepPress}
-                      activeOpacity={0.6}
-                    >
-                      <Text style={[styles.userName, { color: textColor }]} numberOfLines={1} ellipsizeMode='tail'>
-                        {userName}
-                      </Text>
-                      <View style={styles.nameRow}>
-                        <Text style={[styles.user_Name]}>@{user_name}</Text>
-                        <Text style={{ color: "#7f7f7fff" }}>•</Text>
-                        <Text style={styles.time}>{getDisplayTime(time)}</Text>
-                      </View>
-                    </TouchableOpacity>
-                    <CreatorInlineActions
-                      creator={creator || {
-                        id,
-                        user_name,
-                        name: userName,
-                        profile_photo_path: userAvatar,
-                      }}
-                    />
+                    <View style={styles.userInfo}>
+                      <TouchableOpacity
+                        onPress={onProfilepPress}
+                        activeOpacity={0.6}
+                      >
+                        <Text style={[styles.userName, { color: textColor }]} numberOfLines={1} ellipsizeMode='tail'>
+                          {userName}
+                        </Text>
+                        <View style={styles.nameRow}>
+                          <Text style={[styles.user_Name]}>@{user_name}</Text>
+                          <Text style={{ color: "#7f7f7fff" }}>•</Text>
+                          <Text style={styles.time}>{getDisplayTime(time)}</Text>
+                        </View>
+                      </TouchableOpacity>
+                      <CreatorInlineActions
+                        creator={
+                          creator ||
+                          (userId || user_name
+                            ? {
+                                id: userId,
+                                user_name,
+                                name: userName,
+                                profile_photo_path: userAvatar,
+                              }
+                            : null)
+                        }
+                      />
+                    </View>
                   </View>
 
                   {!isReported && (

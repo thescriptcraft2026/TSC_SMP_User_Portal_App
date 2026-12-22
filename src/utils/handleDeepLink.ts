@@ -1,22 +1,186 @@
-import { navigate, reset } from '../../navigationRef';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { navigate, reset } from '../../navigationRef';
 import { setPendingDeepLink } from './deepLinkStore';
+
+export const PENDING_INFLUENCER_KEY = 'pending_influencer_name';
+export const PENDING_CONTEST_ATTRIBUTION_KEY = 'pending_attribution_contest_id';
+
+let pendingInfluencerCache: string | null = null;
+let pendingContestIdCache: string | null = null;
+
+export const setPendingAttributionCache = (attribution: {
+  influencer?: string;
+  contestId?: string;
+}) => {
+  if (attribution.influencer?.trim()) {
+    pendingInfluencerCache = attribution.influencer.trim();
+  }
+  if (attribution.contestId?.trim()) {
+    pendingContestIdCache = attribution.contestId.trim();
+  }
+};
+
+export const getPendingAttributionCache = (): {
+  influencer?: string;
+  contestId?: string;
+} => ({
+  influencer: pendingInfluencerCache || undefined,
+  contestId: pendingContestIdCache || undefined,
+});
+
+export const clearPendingAttributionCache = () => {
+  pendingInfluencerCache = null;
+  pendingContestIdCache = null;
+};
+
+const safeDecode = (value: string): string => {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' '));
+  } catch {
+    return value;
+  }
+};
+
+export const parseQueryParams = (rawUrl: string): Record<string, string> => {
+  const params: Record<string, string> = {};
+  if (!rawUrl || typeof rawUrl !== 'string') return params;
+
+  const withoutHash = rawUrl.split('#')[0];
+  const queryIndex = withoutHash.indexOf('?');
+  if (queryIndex === -1) return params;
+
+  const queryString = withoutHash.slice(queryIndex + 1);
+  if (!queryString) return params;
+
+  for (const pair of queryString.split('&')) {
+    if (!pair) continue;
+    const eqIdx = pair.indexOf('=');
+    const rawKey = eqIdx === -1 ? pair : pair.slice(0, eqIdx);
+    const rawVal = eqIdx === -1 ? '' : pair.slice(eqIdx + 1);
+    const key = safeDecode(rawKey).trim().toLowerCase();
+    const val = safeDecode(rawVal).trim();
+    if (key && val) {
+      params[key] = val;
+    }
+  }
+
+  return params;
+};
+
+export const normalizeDeepLinkPath = (url: string): string => {
+  if (!url || typeof url !== 'string') return '';
+  let route = url.trim();
+  route = route.split('?')[0].split('#')[0];
+  route = route
+    .replace(/^tsc:\/\//i, '')
+    .replace(
+      /^https?:\/\/(?:(?:[a-z0-9-]+\.)*thescriptcraft\.com|thescriptcraft\.app-link\.co)\/?/i,
+      '',
+    )
+    .replace(/^\/+/, '');
+  return route;
+};
+
+export const extractAttributionFromUrl = async (
+  rawUrl?: string | null,
+): Promise<{ influencer?: string; contestId?: string }> => {
+  if (!rawUrl || typeof rawUrl !== 'string') return {};
+
+  const queryParams = parseQueryParams(rawUrl);
+  const influencer = (
+    queryParams.influencer ||
+    queryParams.referrer ||
+    queryParams.ref ||
+    ''
+  ).trim();
+
+  const route = normalizeDeepLinkPath(rawUrl);
+  const parts = route.split('/').filter(Boolean);
+  let contestId: string | undefined;
+
+  if (
+    parts.length >= 2 &&
+    ['contest', 'contests'].includes(parts[0].toLowerCase()) &&
+    parts[2]?.toLowerCase() !== 'participants'
+  ) {
+    contestId = safeDecode(parts[1]).trim() || undefined;
+  }
+
+  setPendingAttributionCache({
+    influencer: influencer || undefined,
+    contestId,
+  });
+
+  try {
+    if (influencer) {
+      await AsyncStorage.setItem(PENDING_INFLUENCER_KEY, influencer);
+    }
+    if (contestId) {
+      await AsyncStorage.setItem(PENDING_CONTEST_ATTRIBUTION_KEY, contestId);
+    }
+  } catch (err) {
+    console.log('Failed persisting attribution params:', err);
+  }
+
+  return {
+    influencer: influencer || undefined,
+    contestId,
+  };
+};
+
+const KNOWN_TOP_ROUTES = new Set([
+  'notification',
+  'notifications',
+  'announcement',
+  'announcements',
+  'chat',
+  'chats',
+  'messaging',
+  'book',
+  'books',
+  'movie',
+  'movies',
+  'unfiltered',
+  'post',
+  'posts',
+  'contest',
+  'contests',
+  'synopsis',
+  'synopses',
+  'synopsys',
+  'vision',
+  'visionx',
+  'creators-zone',
+  'opportunity',
+  'opportunities',
+  'job',
+  'jobs',
+  'feed',
+  'home',
+  'requests',
+  'connections',
+  'profile',
+]);
+
+export const isSupportedDeepLinkPath = (url?: string | null): boolean => {
+  const route = normalizeDeepLinkPath(url || '');
+  if (!route) return false;
+  const parts = route.split('/').filter(Boolean);
+  if (parts.length === 0) return false;
+  if (parts.length >= 3 && parts[1].toLowerCase() === 'status') return true;
+  return KNOWN_TOP_ROUTES.has(parts[0].toLowerCase());
+};
 
 export const handleDeepLink = async (url: string) => {
   if (!url) return;
 
   console.log('Deep Link URL:', url);
 
-  let route = url.trim();
+  // Extract and persist referral/influencer attribution BEFORE stripping query string
+  await extractAttributionFromUrl(url);
 
-  // Strip query strings and hash anchors before parsing route path
-  route = route.split('?')[0].split('#')[0];
-
-  // Normalize: strip custom scheme, full HTTP/HTTPS domains, or leading slashes
-  route = route
-    .replace(/^tsc:\/\//i, '')
-    .replace(/^https?:\/\/([a-z0-9-]+\.)*thescriptcraft\.com\//i, '')
-    .replace(/^\/+/, '');
+  const route = normalizeDeepLinkPath(url);
 
   if (!route) {
     console.log('Empty route after normalizing:', url);
@@ -35,7 +199,6 @@ export const handleDeepLink = async (url: string) => {
 
   const type = parts[0].toLowerCase();
 
-  // 🔒 AUTHENTICATION CHECK:
   // Static public pages that do not require authentication
   const staticPublicPages = [
     'privacy',
@@ -48,26 +211,20 @@ export const handleDeepLink = async (url: string) => {
     'signup',
   ];
 
-  // If the target is a protected content route (contests, participants, movies, posts, etc.),
-  // verify user has an active session. If unauthenticated, preserve deep link and route to Login.
+  // If target is protected, preserve deep link (also in AsyncStorage) and route to Login.
   if (!staticPublicPages.includes(type)) {
     const token = await AsyncStorage.getItem('userAccessToken');
     if (!token) {
-      console.log('🔒 handleDeepLink: User not logged in, saving pending deep link and redirecting to Login');
+      console.log(
+        '🔒 handleDeepLink: User not logged in, saving pending deep link and redirecting to Login',
+      );
       setPendingDeepLink(url);
       reset('Auth');
       return;
     }
   }
 
-  // =====================================================
-  // WEBSITE POST URL
-  //
   // https://thescriptcraft.com/{username}/status/{postId}
-  //
-  // Example:
-  // https://thescriptcraft.com/aman/status/9300c958-...
-  // =====================================================
   if (parts.length >= 3 && parts[1].toLowerCase() === 'status') {
     const postId = decodeURIComponent(parts[2]);
 
@@ -87,9 +244,6 @@ export const handleDeepLink = async (url: string) => {
   console.log('Value:', value);
 
   switch (type) {
-    // ==========================
-    // NOTIFICATION / ANNOUNCEMENTS
-    // ==========================
     case 'notification':
     case 'notifications':
     case 'announcement':
@@ -97,9 +251,6 @@ export const handleDeepLink = async (url: string) => {
       navigate('Notification');
       break;
 
-    // ==========================
-    // CHAT / MESSAGING
-    // ==========================
     case 'chat':
     case 'chats':
     case 'messaging':
@@ -112,9 +263,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // BOOK
-    // ==========================
     case 'book':
     case 'books':
       if (value) {
@@ -127,9 +275,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // MOVIE
-    // ==========================
     case 'movie':
     case 'movies':
     case 'unfiltered':
@@ -143,9 +288,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // POST
-    // ==========================
     case 'post':
     case 'posts':
       if (value) {
@@ -161,9 +303,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // CONTEST
-    // ==========================
     case 'contest':
     case 'contests':
       if (parts.length >= 4 && parts[2]?.toLowerCase() === 'participants') {
@@ -192,9 +331,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // SYNOPSIS
-    // ==========================
     case 'synopsis':
     case 'synopses':
     case 'synopsys':
@@ -208,9 +344,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // VISION X / CREATORS ZONE
-    // ==========================
     case 'vision':
     case 'visionx':
     case 'creators-zone':
@@ -224,9 +357,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // OPPORTUNITY / JOBS
-    // ==========================
     case 'opportunity':
     case 'opportunities':
     case 'job':
@@ -242,9 +372,6 @@ export const handleDeepLink = async (url: string) => {
       }
       break;
 
-    // ==========================
-    // FEED / HOME TABS
-    // ==========================
     case 'feed':
       navigate('BottomTab', {
         screen: 'Feed',
@@ -264,26 +391,28 @@ export const handleDeepLink = async (url: string) => {
       });
       break;
 
-    // ==========================
-    // PROFILE
-    // ==========================
     case 'profile': {
       const isUUID =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
           value,
         );
 
-      navigate(
-        'Profile',
-        isUUID ? { id: value } : { username: value },
-      );
+      navigate('Profile', isUUID ? { id: value } : { username: value });
 
       break;
     }
 
     default: {
-      // Single-segment route that didn't match a known keyword is treated as a username profile
-      const staticPages = ['privacy', 'terms', 'about', 'contact', 'help', 'onboarding', 'login', 'signup'];
+      const staticPages = [
+        'privacy',
+        'terms',
+        'about',
+        'contact',
+        'help',
+        'onboarding',
+        'login',
+        'signup',
+      ];
       if (parts.length === 1 && parts[0] && !staticPages.includes(type)) {
         navigate('Profile', {
           username: parts[0],
